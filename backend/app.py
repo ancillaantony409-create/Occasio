@@ -103,5 +103,64 @@ def me():
     claims = get_jwt()
     return jsonify({"user_id": int(user_id), "role": claims.get("role")})
 
+@app.route("/api/events", methods=["POST"])
+@jwt_required()
+def create_event():
+    customer_id = int(get_jwt_identity())
+    claims = get_jwt()
+    if claims.get("role") != "customer":
+        return jsonify({"error": "Only customers can create events"}), 403
+
+    data = request.get_json() or {}
+    event_type = data.get("event_type") or ""
+    event_name = (data.get("event_name") or "").strip()
+    event_date = data.get("event_date") or ""
+    location = (data.get("location") or "").strip()
+    guest_count = data.get("guest_count") or 0
+    budget = data.get("budget") or 0
+    requirements = (data.get("requirements") or "").strip()
+
+    if not event_type or not event_name or not event_date:
+        return jsonify({"error": "Event type, name and date are required"}), 400
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """INSERT INTO events (customer_id, event_type, event_name, event_date,
+                   location, guest_count, budget, requirements)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                (customer_id, event_type, event_name, event_date,
+                 location, guest_count, budget, requirements)
+            )
+            event_id = cursor.lastrowid
+        conn.commit()
+    finally:
+        conn.close()
+
+    return jsonify({"message": "Event created", "event_id": event_id}), 201
+
+@app.route("/api/events", methods=["GET"])
+@jwt_required()
+def list_my_events():
+    customer_id = int(get_jwt_identity())
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT * FROM events WHERE customer_id = %s ORDER BY event_date",
+                (customer_id,)
+            )
+            events = cursor.fetchall()
+    finally:
+        conn.close()
+
+    for event in events:
+        event["event_date"] = str(event["event_date"])
+        event["created_at"] = str(event["created_at"])
+        event["budget"] = float(event["budget"])
+
+    return jsonify(events), 200
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
