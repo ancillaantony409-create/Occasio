@@ -312,5 +312,48 @@ def list_my_packages():
         package["price"] = float(package["price"])
         package["created_at"] = str(package["created_at"])
     return jsonify(packages), 200
+@app.route("/api/services", methods=["GET"])
+@jwt_required()
+def search_services():
+    category = request.args.get("category", "").strip()
+    location = request.args.get("location", "").strip()
+    max_budget = request.args.get("max_budget", "").strip()
+
+    if get_jwt().get("role") != "customer":
+        return jsonify({"error": "Only customers can search services"}), 403
+
+    query = """
+        SELECT p.package_id, p.service_category, p.package_name, p.description, p.price,
+               o.organization_id, o.business_name, o.location
+        FROM service_packages p
+        JOIN organization_profiles o ON p.organization_id = o.organization_id
+        JOIN users u ON o.user_id = u.user_id
+        WHERE u.account_status = 'active' AND u.role = 'organization'
+    """
+    params = []
+
+    if category:
+        query += " AND p.service_category = %s"
+        params.append(category)
+    if location:
+        query += " AND o.location LIKE %s"
+        params.append(f"%{location}%")
+    if max_budget:
+        query += " AND p.price <= %s"
+        params.append(max_budget)
+
+    query += " ORDER BY p.price"
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(query, params)
+            packages = cursor.fetchall()
+    finally:
+        conn.close()
+
+    for package in packages:
+        package["price"] = float(package["price"])
+    return jsonify(packages), 200    
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
