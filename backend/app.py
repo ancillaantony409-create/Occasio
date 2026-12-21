@@ -217,6 +217,100 @@ def update_account_status(user_id):
     if updated == 0:
         return jsonify({"error": "User not found"}), 404
     return jsonify({"message": f"Account set to {new_status}"}), 200
+@app.route("/api/organization/profile", methods=["GET", "PUT"])
+@jwt_required()
+def organization_profile():
+    user_id = int(get_jwt_identity())
+    if get_jwt().get("role") != "organization":
+        return jsonify({"error": "Only organizations can manage a profile"}), 403
 
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            if request.method == "GET":
+                cursor.execute("SELECT * FROM organization_profiles WHERE user_id = %s", (user_id,))
+                profile = cursor.fetchone()
+                if not profile:
+                    return jsonify({"error": "Profile not created yet"}), 404
+                return jsonify(profile), 200
+
+            data = request.get_json() or {}
+            business_name = (data.get("business_name") or "").strip()
+            if not business_name:
+                return jsonify({"error": "Business name is required"}), 400
+
+            cursor.execute(
+                """INSERT INTO organization_profiles (user_id, business_name, description, location, phone, services)
+                   VALUES (%s, %s, %s, %s, %s, %s)
+                   ON DUPLICATE KEY UPDATE business_name = VALUES(business_name),
+                   description = VALUES(description), location = VALUES(location),
+                   phone = VALUES(phone), services = VALUES(services)""",
+                (user_id, business_name, data.get("description", ""), data.get("location", ""),
+                 data.get("phone", ""), data.get("services", ""))
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return jsonify({"message": "Profile saved"}), 200
+
+@app.route("/api/organization/packages", methods=["POST"])
+@jwt_required()
+def create_package():
+    user_id = int(get_jwt_identity())
+    if get_jwt().get("role") != "organization":
+        return jsonify({"error": "Only organizations can add packages"}), 403
+
+    data = request.get_json() or {}
+    category = data.get("service_category") or ""
+    package_name = (data.get("package_name") or "").strip()
+    price = data.get("price")
+    if category not in ["catering", "photography", "decoration"] or not package_name or price is None:
+        return jsonify({"error": "Category, package name and price are required"}), 400
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT organization_id FROM organization_profiles WHERE user_id = %s", (user_id,))
+            profile = cursor.fetchone()
+            if not profile:
+                return jsonify({"error": "Create your organization profile first"}), 400
+
+            cursor.execute(
+                """INSERT INTO service_packages (organization_id, service_category, package_name, description, price)
+                   VALUES (%s, %s, %s, %s, %s)""",
+                (profile["organization_id"], category, package_name, data.get("description", ""), price)
+            )
+            package_id = cursor.lastrowid
+        conn.commit()
+    finally:
+        conn.close()
+
+    return jsonify({"message": "Package created", "package_id": package_id}), 201
+
+@app.route("/api/organization/packages", methods=["GET"])
+@jwt_required()
+def list_my_packages():
+    user_id = int(get_jwt_identity())
+    if get_jwt().get("role") != "organization":
+        return jsonify({"error": "Only organizations can view their packages"}), 403
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """SELECT p.* FROM service_packages p
+                   JOIN organization_profiles o ON p.organization_id = o.organization_id
+                   WHERE o.user_id = %s ORDER BY p.created_at""",
+                (user_id,)
+            )
+            packages = cursor.fetchall()
+    finally:
+        conn.close()
+
+    for package in packages:
+        package["price"] = float(package["price"])
+        package["created_at"] = str(package["created_at"])
+    return jsonify(packages), 200
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
