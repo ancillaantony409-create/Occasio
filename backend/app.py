@@ -162,5 +162,61 @@ def list_my_events():
 
     return jsonify(events), 200
 
+def require_admin():
+    """Returns an error response if the caller is not an admin, otherwise None."""
+    if get_jwt().get("role") != "admin":
+        return jsonify({"error": "Admins only"}), 403
+    return None
+
+@app.route("/api/admin/pending", methods=["GET"])
+@jwt_required()
+def list_pending_accounts():
+    denied = require_admin()
+    if denied:
+        return denied
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """SELECT user_id, full_name, email, phone, role, account_status, created_at
+                   FROM users WHERE account_status = 'pending' ORDER BY created_at"""
+            )
+            accounts = cursor.fetchall()
+    finally:
+        conn.close()
+
+    for account in accounts:
+        account["created_at"] = str(account["created_at"])
+    return jsonify(accounts), 200
+
+@app.route("/api/admin/users/<int:user_id>/status", methods=["PUT"])
+@jwt_required()
+def update_account_status(user_id):
+    denied = require_admin()
+    if denied:
+        return denied
+
+    data = request.get_json() or {}
+    new_status = data.get("status") or ""
+    if new_status not in ["active", "rejected", "suspended"]:
+        return jsonify({"error": "Status must be active, rejected or suspended"}), 400
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "UPDATE users SET account_status = %s WHERE user_id = %s AND role != 'admin'",
+                (new_status, user_id)
+            )
+            updated = cursor.rowcount
+        conn.commit()
+    finally:
+        conn.close()
+
+    if updated == 0:
+        return jsonify({"error": "User not found"}), 404
+    return jsonify({"message": f"Account set to {new_status}"}), 200
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
