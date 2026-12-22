@@ -487,6 +487,7 @@ def respond_to_booking(request_id):
         conn.close()
 
     return jsonify({"message": f"Booking {status}"}), 200
-
+from routes.venues import venue_bp
+app.register_blueprint(venue_bp)
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
