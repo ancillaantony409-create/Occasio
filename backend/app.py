@@ -20,6 +20,8 @@ ALLOWED_ROLES = ["customer", "organization", "venue_owner"]
 def home():
     return jsonify({"message": "Occasio backend is running"})
 
+# ---------- Authentication ----------
+
 @app.route("/api/auth/register", methods=["POST"])
 def register():
     data = request.get_json() or {}
@@ -103,6 +105,8 @@ def me():
     claims = get_jwt()
     return jsonify({"user_id": int(user_id), "role": claims.get("role")})
 
+# ---------- Customer events ----------
+
 @app.route("/api/events", methods=["POST"])
 @jwt_required()
 def create_event():
@@ -162,6 +166,8 @@ def list_my_events():
 
     return jsonify(events), 200
 
+# ---------- Admin ----------
+
 def require_admin():
     """Returns an error response if the caller is not an admin, otherwise None."""
     if get_jwt().get("role") != "admin":
@@ -217,6 +223,9 @@ def update_account_status(user_id):
     if updated == 0:
         return jsonify({"error": "User not found"}), 404
     return jsonify({"message": f"Account set to {new_status}"}), 200
+
+# ---------- Organization profile and packages ----------
+
 @app.route("/api/organization/profile", methods=["GET", "PUT"])
 @jwt_required()
 def organization_profile():
@@ -312,6 +321,9 @@ def list_my_packages():
         package["price"] = float(package["price"])
         package["created_at"] = str(package["created_at"])
     return jsonify(packages), 200
+
+# ---------- Customer service search ----------
+
 @app.route("/api/services", methods=["GET"])
 @jwt_required()
 def search_services():
@@ -354,6 +366,127 @@ def search_services():
 
     for package in packages:
         package["price"] = float(package["price"])
-    return jsonify(packages), 200    
+    return jsonify(packages), 200
+
+# ---------- Booking requests ----------
+
+@app.route("/api/bookings", methods=["POST"])
+@jwt_required()
+def create_booking():
+    customer_id = int(get_jwt_identity())
+    if get_jwt().get("role") != "customer":
+        return jsonify({"error": "Only customers can send booking requests"}), 403
+
+    data = request.get_json() or {}
+    event_id = data.get("event_id")
+    package_id = data.get("package_id")
+    message = (data.get("message") or "").strip()
+    if not event_id or not package_id:
+        return jsonify({"error": "Event and package are required"}), 400
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            # The event must belong to this customer
+            cursor.execute("SELECT event_id FROM events WHERE event_id = %s AND customer_id = %s",
+                           (event_id, customer_id))
+            if not cursor.fetchone():
+                return jsonify({"error": "Event not found"}), 404
+
+            cursor.execute("SELECT package_id, organization_id FROM service_packages WHERE package_id = %s",
+                           (package_id,))
+            package = cursor.fetchone()
+            if not package:
+                return jsonify({"error": "Package not found"}), 404
+
+            cursor.execute(
+                """INSERT INTO booking_requests (event_id, package_id, organization_id, customer_message)
+                   VALUES (%s, %s, %s, %s)""",
+                (event_id, package_id, package["organization_id"], message)
+            )
+            request_id = cursor.lastrowid
+        conn.commit()
+    finally:
+        conn.close()
+
+    return jsonify({"message": "Booking request sent", "request_id": request_id}), 201
+
+@app.route("/api/bookings", methods=["GET"])
+@jwt_required()
+def list_bookings():
+    user_id = int(get_jwt_identity())
+    role = get_jwt().get("role")
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            if role == "customer":
+                cursor.execute(
+                    """SELECT b.request_id, b.status, b.customer_message, b.organization_response,
+                              b.created_at, e.event_name, p.package_name, o.business_name
+                       FROM booking_requests b
+                       JOIN events e ON b.event_id = e.event_id
+                       JOIN service_packages p ON b.package_id = p.package_id
+                       JOIN organization_profiles o ON b.organization_id = o.organization_id
+                       WHERE e.customer_id = %s ORDER BY b.created_at""",
+                    (user_id,))
+            elif role == "organization":
+                cursor.execute(
+                    """SELECT b.request_id, b.status, b.customer_message, b.organization_response,
+                              b.created_at, e.event_name, e.event_date, e.guest_count, p.package_name
+                       FROM booking_requests b
+                       JOIN events e ON b.event_id = e.event_id
+                       JOIN service_packages p ON b.package_id = p.package_id
+                       JOIN organization_profiles o ON b.organization_id = o.organization_id
+                       WHERE o.user_id = %s ORDER BY b.created_at""",
+                    (user_id,))
+            else:
+                return jsonify({"error": "Not allowed"}), 403
+            bookings = cursor.fetchall()
+    finally:
+        conn.close()
+
+    for booking in bookings:
+        booking["created_at"] = str(booking["created_at"])
+        if "event_date" in booking:
+            booking["event_date"] = str(booking["event_date"])
+    return jsonify(bookings), 200
+
+@app.route("/api/bookings/<int:request_id>/respond", methods=["PUT"])
+@jwt_required()
+def respond_to_booking(request_id):
+    user_id = int(get_jwt_identity())
+    if get_jwt().get("role") != "organization":
+        return jsonify({"error": "Only organizations can respond to bookings"}), 403
+
+    data = request.get_json() or {}
+    status = data.get("status") or ""
+    response_text = (data.get("response") or "").strip()
+    if status not in ["accepted", "rejected", "clarification_requested"]:
+        return jsonify({"error": "Status must be accepted, rejected or clarification_requested"}), 400
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            # Check that this booking was sent to this organization
+            cursor.execute(
+                """SELECT b.request_id FROM booking_requests b
+                   JOIN organization_profiles o ON b.organization_id = o.organization_id
+                   WHERE b.request_id = %s AND o.user_id = %s""",
+                (request_id, user_id)
+            )
+            if not cursor.fetchone():
+                return jsonify({"error": "Booking not found"}), 404
+
+            cursor.execute(
+                "UPDATE booking_requests SET status = %s, organization_response = %s WHERE request_id = %s",
+                (status, response_text, request_id)
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return jsonify({"message": f"Booking {status}"}), 200
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
