@@ -499,5 +499,7 @@ from routes.feedback import feedback_bp
 app.register_blueprint(feedback_bp)
 from routes.quotations import quotation_bp
 app.register_blueprint(quotation_bp)
+from routes.event_manage import event_manage_bp
+app.register_blueprint(event_manage_bp)
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
