@@ -2,6 +2,7 @@ from datetime import date
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from db import get_connection
+from routes.notify import notify_user, customer_id_for_request, organization_user_id_for_request
 
 quotation_bp = Blueprint("quotations", __name__)
 
@@ -50,7 +51,7 @@ def send_quotation(request_id):
         conn.commit()
     finally:
         conn.close()
-
+    notify_user(customer_id_for_request(request_id), "A quotation has been received for your booking.")
     return jsonify({"message": "Quotation sent", "quotation_id": quotation_id}), 201
 
 @quotation_bp.route("/api/bookings/<int:request_id>/quotation", methods=["GET"])
@@ -125,5 +126,6 @@ def customer_respond_to_quotation(request_id):
         conn.commit()
     finally:
         conn.close()
-
+    notify_user(organization_user_id_for_request(request_id),
+            f"The customer {'accepted' if decision == 'accept' else 'rejected'} your quotation.")
     return jsonify({"message": message}), 200

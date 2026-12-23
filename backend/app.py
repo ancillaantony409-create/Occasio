@@ -6,6 +6,7 @@ from flask_cors import CORS
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, get_jwt
 from dotenv import load_dotenv
 from db import get_connection
+from routes.notify import notify_user, customer_id_for_request
 
 load_dotenv()
 
@@ -222,6 +223,7 @@ def update_account_status(user_id):
 
     if updated == 0:
         return jsonify({"error": "User not found"}), 404
+        notify_user(user_id, f"Your account has been set to {new_status}.")
     return jsonify({"message": f"Account set to {new_status}"}), 200
 
 # ---------- Organization profile and packages ----------
@@ -485,7 +487,7 @@ def respond_to_booking(request_id):
         conn.commit()
     finally:
         conn.close()
-
+    notify_user(customer_id_for_request(request_id), f"Your booking request was {status}.") 
     return jsonify({"message": f"Booking {status}"}), 200
 from routes.venues import venue_bp
 app.register_blueprint(venue_bp)

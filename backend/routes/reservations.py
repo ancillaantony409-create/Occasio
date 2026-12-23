@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from db import get_connection
 from routes.venues import owns_venue
+from routes.notify import notify_user, customer_id_for_reservation
 
 reservation_bp = Blueprint("reservations", __name__)
 
@@ -245,7 +246,7 @@ def respond_to_reservation(reservation_id):
         conn.commit()
     finally:
         conn.close()
-
+    notify_user(customer_id_for_reservation(reservation_id), f"Your venue reservation was {status}.")
     return jsonify({"message": f"Reservation {status}"}), 200
     @reservation_bp.route("/api/reservations/<int:reservation_id>/customer-response", methods=["PUT"])
 @jwt_required()
