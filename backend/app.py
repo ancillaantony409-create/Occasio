@@ -493,5 +493,7 @@ from routes.reservations import reservation_bp
 app.register_blueprint(reservation_bp)
 from routes.planning import planning_bp
 app.register_blueprint(planning_bp)
+from routes.feedback import feedback_bp
+app.register_blueprint(feedback_bp)
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
