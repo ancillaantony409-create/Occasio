@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="../customer/app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+
+        <section class="banner">
+          <h1>Platform overview</h1>
+          <p>Approve providers, handle complaints and track commission earned from agreed deals.</p>
+        </section>
+
+        <section class="row g-3 mb-4">
+          <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-user"></i></div><div><div class="stat-num" id="stat-customers">—</div><div class="stat-label">Customers</div></div></div></div>
+          <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-store"></i></div><div><div class="stat-num" id="stat-orgs">—</div><div class="stat-label">Event organizations</div></div></div></div>
+          <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-building-columns"></i></div><div><div class="stat-num" id="stat-owners">—</div><div class="stat-label">Venue owners</div></div></div></div>
+          <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-calendar-days"></i></div><div><div class="stat-num" id="stat-events">—</div><div class="stat-label">Events planned</div></div></div></div>
+        </section>
+
+        <!-- Earnings -->
+        <section class="panel mb-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <div>
+              <h2 class="h5 mb-1">Earnings</h2>
+              <p class="small text-muted mb-0">Commission on deals both sides have agreed to. This is calculated only, not paid online.</p>
+            </div>
+            <form id="rate-form" class="d-flex align-items-end gap-2" novalidate>
+              <div>
+                <label for="rate" class="form-label small fw-medium mb-1">Commission rate (%)</label>
+                <input type="number" id="rate" min="0" max="50" step="0.5" class="form-control" style="width:120px">
+              </div>
+              <button type="submit" class="btn btn-occ" id="rate-save">Save rate</button>
+            </form>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-indian-rupee-sign"></i></div><div><div class="stat-num" id="e-commission">—</div><div class="stat-label">Commission earned</div></div></div></div>
+            <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-file-invoice"></i></div><div><div class="stat-num" id="e-service">—</div><div class="stat-label">Service sales (<span id="e-service-deals">0</span> deals)</div></div></div></div>
+            <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-building-columns"></i></div><div><div class="stat-num" id="e-venue">—</div><div class="stat-label">Venue sales (<span id="e-venue-deals">0</span> deals)</div></div></div></div>
+            <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-chart-line"></i></div><div><div class="stat-num" id="e-total">—</div><div class="stat-label">Total sales agreed</div></div></div></div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead><tr><th>Month</th><th>Deals</th><th class="text-end">Sales</th><th class="text-end">Commission</th></tr></thead>
+              <tbody id="monthly-rows"></tbody>
+            </table>
+          </div>
+          <div id="monthly-empty" class="empty-text d-none">No agreed deals yet. Earnings appear once a quotation or venue reservation is accepted.</div>
+        </section>
+
+        <section class="row g-3 mb-3">
+          <div class="col-lg-6">
+            <div class="panel">
+              <div class="panel-head"><h2>Waiting for approval</h2><a href="approvals.html" class="small">View all →</a></div>
+              <div class="mb-3"><span class="status-badge status-planning" id="stat-pending">0 pending</span></div>
+              <div id="pending-preview"><p class="empty-text">Loading...</p></div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="panel">
+              <div class="panel-head"><h2>Open complaints</h2><a href="complaints.html" class="small">View all →</a></div>
+              <div id="complaint-preview"><p class="empty-text">Loading...</p></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../customer/app.js"></script>
+  <script src="admin.js"></script>
+  <script>
+    const user = requireAdmin();
+    if (user) {
+      renderAdminLayout("dashboard.html", user);
+      loadDashboard();
+      loadEarnings();
+    }
+
+    document.getElementById("rate-form").addEventListener("submit", saveRate);
+
+    const money2 = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+
+    async function loadDashboard() {
+      hidePageError();
+      try {
+        const [overview, pending, complaints] = await Promise.all([
+          api("/api/admin/overview"),
+          api("/api/admin/pending"),
+          api("/api/admin/complaints"),
+        ]);
+        const count = (role) => (overview.users_by_role.find((r) => r.role === role) || { total: 0 }).total;
+        document.getElementById("stat-customers").textContent = count("customer");
+        document.getElementById("stat-orgs").textContent = count("organization");
+        document.getElementById("stat-owners").textContent = count("venue_owner");
+        document.getElementById("stat-events").textContent = overview.total_events;
+        document.getElementById("stat-pending").textContent = `${overview.pending_approvals} pending`;
+        renderPending(pending);
+        renderComplaints(complaints);
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    async function loadEarnings() {
+      try {
+        const data = await api("/api/admin/earnings");
+        document.getElementById("rate").value = data.commission_rate;
+        document.getElementById("e-commission").textContent = money2(data.total_commission);
+        document.getElementById("e-service").textContent = money2(data.service_sales);
+        document.getElementById("e-service-deals").textContent = data.service_deals;
+        document.getElementById("e-venue").textContent = money2(data.venue_sales);
+        document.getElementById("e-venue-deals").textContent = data.venue_deals;
+        document.getElementById("e-total").textContent = money2(data.total_sales);
+
+        document.getElementById("monthly-empty").classList.toggle("d-none", data.monthly.length > 0);
+        document.getElementById("monthly-rows").innerHTML = data.monthly.map((m) => `
+          <tr>
+            <td>${esc(m.month)}</td>
+            <td>${Number(m.deals)}</td>
+            <td class="text-end">${money2(m.sales)}</td>
+            <td class="text-end fw-medium">${money2(m.commission)}</td>
+          </tr>`).join("");
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    async function saveRate(event) {
+      event.preventDefault();
+      const rate = document.getElementById("rate").value;
+      const button = document.getElementById("rate-save");
+      button.disabled = true;
+      try {
+        const data = await api("/api/admin/earnings/rate", { method: "PUT", body: { rate: Number(rate) } });
+        const el = document.getElementById("page-alert");
+        el.className = "alert alert-success";
+        el.textContent = data.message;
+        loadEarnings();
+      } catch (err) {
+        showPageError(err.message);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function renderPending(list) {
+      const box = document.getElementById("pending-preview");
+      if (!list.length) {
+        box.innerHTML = `<p class="empty-text">No accounts waiting for approval.</p>`;
+        return;
+      }
+      box.innerHTML = `<ul class="timeline">${list.slice(0, 5).map((a) => `
+        <li><span><div class="fw-medium">${esc(a.full_name)}</div>
+        <div class="small text-muted">${esc(ROLE_LABELS[a.role] || labelize(a.role))} · ${esc(a.email)}</div></span></li>`).join("")}</ul>`;
+    }
+
+    function renderComplaints(list) {
+      const box = document.getElementById("complaint-preview");
+      const open = list.filter((c) => c.status !== "resolved");
+      if (!open.length) {
+        box.innerHTML = `<p class="empty-text">No open complaints.</p>`;
+        return;
+      }
+      box.innerHTML = `<ul class="timeline">${open.slice(0, 5).map((c) => `
+        <li><span><div class="fw-medium">${esc(c.subject)}</div>
+        <div class="small text-muted">${esc(c.full_name)}</div></span>${complaintBadge(c.status)}</li>`).join("")}</ul>`;
+    }
+  </script>
+</body>
+</html>

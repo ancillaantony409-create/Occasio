@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customers | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="../customer/app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+
+        <div class="mb-4">
+          <h1 class="h3 mb-1">Customers</h1>
+          <p class="text-muted mb-0">All customer accounts on Occasio. Suspend an account to block sign-in, or reactivate it.</p>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-12 col-md-5">
+            <input type="search" id="f-search" class="form-control" placeholder="Search by name or email">
+          </div>
+          
+          <div class="col-6 col-md-3">
+            <select id="f-status" class="form-select">
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="pending">Pending approval</option>
+              <option value="suspended">Suspended</option>
+              <option value="rejected">Declined</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Type</th><th>Status</th><th>Joined</th><th></th></tr></thead>
+              <tbody id="user-rows"></tbody>
+            </table>
+          </div>
+          <div id="user-empty" class="empty-text d-none">No accounts match your search.</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../customer/app.js"></script>
+  <script src="admin.js"></script>
+  <script>
+    const user = requireAdmin();
+    const PAGE_ROLE = "customer";
+    const STATUS_LABELS = { active: "Active", pending: "Pending approval", suspended: "Suspended", rejected: "Declined" };
+    const TYPE_LABELS = { customer: "Customer", organization: "Event organization", venue_owner: "Venue owner" };
+    let searchTimer = null;
+
+
+    document.getElementById("f-search").addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(load, 300);
+    });
+    document.getElementById("f-status").addEventListener("change", load);
+    const typeSelect = document.getElementById("f-type");
+    if (typeSelect) typeSelect.addEventListener("change", load);
+    document.getElementById("user-rows").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (btn) changeStatus(Number(btn.dataset.id), btn.dataset.action, btn.dataset.name);
+    });
+
+    async function load() {
+      hidePageError();
+      const params = new URLSearchParams();
+      const role = typeSelect ? typeSelect.value : PAGE_ROLE;
+      if (role) params.set("role", role);
+      const status = document.getElementById("f-status").value;
+      const search = document.getElementById("f-search").value.trim();
+      if (status) params.set("status", status);
+      if (search) params.set("q", search);
+
+      try {
+        const list = await api("/api/admin/users?" + params.toString());
+        document.getElementById("user-empty").classList.toggle("d-none", list.length > 0);
+        document.getElementById("user-rows").innerHTML = list.map(row).join("");
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    function statusBadge(status) {
+      const cls = status === "active" ? "status-confirmed"
+        : status === "pending" ? "status-planning"
+        : "status-cancelled";
+      return `<span class="status-badge ${cls}">${esc(STATUS_LABELS[status] || labelize(status))}</span>`;
+    }
+
+    function action(u) {
+      if (u.role === "admin") return "";
+      if (u.account_status === "active") {
+        return `<button class="btn btn-outline-danger btn-sm" data-action="suspend" data-id="${u.user_id}" data-name="${esc(u.full_name)}">Suspend</button>`;
+      }
+      if (u.account_status === "suspended" || u.account_status === "rejected") {
+        return `<button class="btn btn-occ-light btn-sm" data-action="reactivate" data-id="${u.user_id}" data-name="${esc(u.full_name)}">Reactivate</button>`;
+      }
+      return `<a class="btn btn-occ-light btn-sm" href="approvals.html">Review</a>`;
+    }
+
+    function row(u) {
+      return `
+        <tr>
+          <td class="fw-medium">${esc(u.full_name)}</td>
+          <td class="small">${esc(u.email)}</td>
+          <td class="small">${esc(u.phone || "—")}</td>
+          <td>${esc(TYPE_LABELS[u.role] || labelize(u.role))}</td>
+          <td>${statusBadge(u.account_status)}</td>
+          <td class="small">${esc(String(u.created_at).slice(0, 10))}</td>
+          <td class="text-end text-nowrap">${action(u)}</td>
+        </tr>`;
+    }
+
+    async function changeStatus(id, type, name) {
+      const suspend = type === "suspend";
+      const message = suspend
+        ? `Suspend ${name}? They won't be able to sign in until you reactivate them.`
+        : `Reactivate ${name}? They will be able to sign in again.`;
+      if (!confirm(message)) return;
+
+      hidePageError();
+      try {
+        await api(`/api/admin/users/${id}/status`, {
+          method: "PUT",
+          body: { status: suspend ? "suspended" : "active" },
+        });
+        const el = document.getElementById("page-alert");
+        el.className = "alert alert-success";
+        el.textContent = suspend ? `${name} has been suspended.` : `${name} has been reactivated.`;
+        load();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+    if (user) {
+      renderAdminLayout("customers.html", user);
+      load();
+    }
+  </script>
+</body>
+</html>

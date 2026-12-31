@@ -15,7 +15,7 @@ CORS(app)
 app.config["JWT_SECRET_KEY"] = os.getenv("JWT_SECRET_KEY", "change-this-secret-key")
 jwt = JWTManager(app)
 
-ALLOWED_ROLES = ["customer", "organization", "venue_owner"]
+ALLOWED_ROLES = ["customer"]
 
 @app.route("/")
 def home():
@@ -223,7 +223,7 @@ def update_account_status(user_id):
 
     if updated == 0:
         return jsonify({"error": "User not found"}), 404
-        notify_user(user_id, f"Your account has been set to {new_status}.")
+    notify_user(user_id, f"Your account has been set to {new_status}.")
     return jsonify({"message": f"Account set to {new_status}"}), 200
 
 # ---------- Organization profile and packages ----------
@@ -338,7 +338,9 @@ def search_services():
 
     query = """
         SELECT p.package_id, p.service_category, p.package_name, p.description, p.price,
-               o.organization_id, o.business_name, o.location
+               o.organization_id, o.business_name, o.location,
+               o.description AS business_description, o.phone AS business_phone,
+               o.services AS business_services
         FROM service_packages p
         JOIN organization_profiles o ON p.organization_id = o.organization_id
         JOIN users u ON o.user_id = u.user_id
@@ -425,7 +427,7 @@ def list_bookings():
             if role == "customer":
                 cursor.execute(
                     """SELECT b.request_id, b.status, b.customer_message, b.organization_response,
-                              b.created_at, e.event_name, p.package_name, o.business_name
+                              b.created_at, e.event_name, p.package_name, o.business_name,o.organization_id
                        FROM booking_requests b
                        JOIN events e ON b.event_id = e.event_id
                        JOIN service_packages p ON b.package_id = p.package_id
@@ -501,5 +503,28 @@ from routes.quotations import quotation_bp
 app.register_blueprint(quotation_bp)
 from routes.event_manage import event_manage_bp
 app.register_blueprint(event_manage_bp)
+from routes.uploads import upload_bp
+app.register_blueprint(upload_bp)
+from routes.documents import doc_bp
+app.register_blueprint(doc_bp)
+from routes.earnings import earn_bp
+app.register_blueprint(earn_bp)
+from routes.admin_users import admin_users_bp
+app.register_blueprint(admin_users_bp)
+from routes.activity import activity_bp
+app.register_blueprint(activity_bp)
+from routes.org_planning import org_plan_bp
+app.register_blueprint(org_plan_bp)
+from routes.recommend import rec_bp
+app.register_blueprint(rec_bp)
+from routes.org_manage import org_manage_bp, register_booking_guard
+from routes.venue_suggest import venue_suggest_bp
+app.register_blueprint(org_manage_bp)
+app.register_blueprint(venue_suggest_bp)
+register_booking_guard(app)
+from routes.password_reset import pr_bp
+from routes.profile import profile_bp
+app.register_blueprint(pr_bp)
+app.register_blueprint(profile_bp)
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

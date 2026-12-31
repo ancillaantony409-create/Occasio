@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Events | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+          <div>
+            <h1 class="h3 mb-1">My Events</h1>
+            <p class="text-muted mb-0">Plan, edit and track every celebration.</p>
+          </div>
+          <button class="btn btn-occ" id="new-event-btn">
+            <i class="fa-solid fa-plus me-1"></i>New Event
+          </button>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-md-6">
+            <input type="search" id="search" class="form-control" placeholder="Search by name or location...">
+          </div>
+          <div class="col-12 col-md-3">
+            <select id="filter-status" class="form-select">
+              <option value="">All statuses</option>
+              <option value="planning">Planning</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-3">
+            <select id="sort" class="form-select">
+              <option value="date">Sort: date</option>
+              <option value="name">Sort: name</option>
+              <option value="budget">Sort: budget</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="loading" class="empty-text">Loading your events...</div>
+        <div id="event-list" class="row g-3"></div>
+        <div id="empty" class="empty-text d-none">
+          No events found. <a href="#" id="empty-create">Create your first event</a>.
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Create / edit modal -->
+  <div class="modal fade" id="event-modal" tabindex="-1" aria-labelledby="event-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <form id="event-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-4" id="event-modal-title">New Event</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="form-alert" class="alert alert-danger d-none"></div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-medium" for="f-type">Event type</label>
+                <select id="f-type" class="form-select"></select>
+                <div class="invalid-feedback" id="e-type"></div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-medium" for="f-name">Event name</label>
+                <input id="f-name" class="form-control" placeholder="e.g. Ancilla's 30th Birthday">
+                <div class="invalid-feedback" id="e-name"></div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-medium" for="f-date">Event date</label>
+                <input type="date" id="f-date" class="form-control">
+                <div class="invalid-feedback" id="e-date"></div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-medium" for="f-location">Location</label>
+                <input id="f-location" class="form-control" placeholder="e.g. Kochi">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-medium" for="f-guests">Guest count</label>
+                <input type="number" min="0" id="f-guests" class="form-control" value="0">
+                <div class="invalid-feedback" id="e-guests"></div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-medium" for="f-budget">Budget (₹)</label>
+                <input type="number" min="0" step="0.01" id="f-budget" class="form-control" value="0">
+                <div class="invalid-feedback" id="e-budget"></div>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-medium" for="f-requirements">Requirements</label>
+                <textarea id="f-requirements" rows="3" class="form-control" placeholder="e.g. Garden venue, vegetarian food"></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-occ-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-occ" id="save-btn">
+              <span id="save-spinner" class="spinner-border spinner-border-sm me-2 d-none"></span>
+              <span id="save-text">Save Event</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const user = requireCustomer();
+    let events = [];
+    let editingId = null;
+    const modal = new bootstrap.Modal(document.getElementById("event-modal"));
+
+    if (user) {
+      renderLayout("events.html", user);
+      fillTypeOptions();
+      loadEvents();
+      if (new URLSearchParams(window.location.search).get("new")) openCreate();
+    }
+
+    document.getElementById("new-event-btn").addEventListener("click", openCreate);
+    document.getElementById("empty-create").addEventListener("click", (e) => { e.preventDefault(); openCreate(); });
+    document.getElementById("search").addEventListener("input", renderEvents);
+    document.getElementById("filter-status").addEventListener("change", renderEvents);
+    document.getElementById("sort").addEventListener("change", renderEvents);
+    document.getElementById("event-form").addEventListener("submit", saveEvent);
+
+    function fillTypeOptions() {
+      const select = document.getElementById("f-type");
+      select.innerHTML = `<option value="">Choose a type</option>` +
+        EVENT_TYPES.map((t) => `<option value="${t}">${labelize(t)}</option>`).join("");
+    }
+
+    async function loadEvents() {
+      hidePageError();
+      try {
+        events = await api("/api/events");
+        document.getElementById("loading").classList.add("d-none");
+        renderEvents();
+      } catch (err) {
+        document.getElementById("loading").classList.add("d-none");
+        showPageError(err.message);
+      }
+    }
+
+    function renderEvents() {
+      const term = document.getElementById("search").value.trim().toLowerCase();
+      const status = document.getElementById("filter-status").value;
+      const sort = document.getElementById("sort").value;
+
+      let list = events.filter((e) => {
+        const matchesText = !term ||
+          (e.event_name || "").toLowerCase().includes(term) ||
+          (e.location || "").toLowerCase().includes(term);
+        const matchesStatus = !status || e.status === status;
+        return matchesText && matchesStatus;
+      });
+
+      list.sort((a, b) => {
+        if (sort === "name") return a.event_name.localeCompare(b.event_name);
+        if (sort === "budget") return Number(b.budget) - Number(a.budget);
+        return (a.event_date || "").localeCompare(b.event_date || "");
+      });
+
+      const grid = document.getElementById("event-list");
+      document.getElementById("empty").classList.toggle("d-none", list.length > 0);
+      grid.innerHTML = list.map(eventCard).join("");
+
+      grid.querySelectorAll("[data-edit]").forEach((btn) =>
+        btn.addEventListener("click", () => openEdit(Number(btn.dataset.edit))));
+      grid.querySelectorAll("[data-cancel]").forEach((btn) =>
+        btn.addEventListener("click", () => cancelEvent(Number(btn.dataset.cancel))));
+    }
+
+    function eventCard(e) {
+      const canChange = e.status === "planning" || e.status === "confirmed";
+      return `
+        <div class="col-12 col-md-6 col-xl-4">
+          <div class="event-card">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+              <span class="pill">${esc(labelize(e.event_type))}</span>
+              <span class="status-badge status-${esc(e.status)}">${esc(labelize(e.status))}</span>
+            </div>
+            <h3>${esc(e.event_name)}</h3>
+            <div class="meta"><i class="fa-regular fa-calendar me-2"></i>${formatDate(e.event_date)}</div>
+            <div class="meta"><i class="fa-solid fa-location-dot me-2"></i>${esc(e.location || "Location not set")}</div>
+            <div class="meta"><i class="fa-solid fa-users me-2"></i>${Number(e.guest_count || 0)} guests</div>
+            <div class="meta"><i class="fa-solid fa-wallet me-2"></i>Budget ${money(e.budget)}</div>
+            <div class="actions">
+              ${canChange ? `<button class="btn btn-occ-light btn-sm" data-edit="${e.event_id}"><i class="fa-solid fa-pen me-1"></i>Edit</button>` : ""}
+              ${canChange ? `<button class="btn btn-sm btn-outline-danger" data-cancel="${e.event_id}"><i class="fa-solid fa-ban me-1"></i>Cancel</button>` : ""}
+              ${!canChange ? `<span class="small text-muted">This event is ${esc(labelize(e.status)).toLowerCase()}.</span>` : ""}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function openCreate() {
+      editingId = null;
+      document.getElementById("event-modal-title").textContent = "New Event";
+      document.getElementById("save-text").textContent = "Save Event";
+      document.getElementById("event-form").reset();
+      document.getElementById("f-guests").value = 0;
+      document.getElementById("f-budget").value = 0;
+      clearFormErrors();
+      modal.show();
+    }
+
+    function openEdit(id) {
+      const e = events.find((x) => x.event_id === id);
+      if (!e) return;
+      editingId = id;
+      document.getElementById("event-modal-title").textContent = "Edit Event";
+      document.getElementById("save-text").textContent = "Update Event";
+      document.getElementById("f-type").value = e.event_type;
+      document.getElementById("f-name").value = e.event_name;
+      document.getElementById("f-date").value = e.event_date;
+      document.getElementById("f-location").value = e.location || "";
+      document.getElementById("f-guests").value = e.guest_count || 0;
+      document.getElementById("f-budget").value = e.budget || 0;
+      document.getElementById("f-requirements").value = e.requirements || "";
+      clearFormErrors();
+      modal.show();
+    }
+
+    function clearFormErrors() {
+      document.querySelectorAll("#event-form .is-invalid").forEach((el) => el.classList.remove("is-invalid"));
+      document.querySelectorAll("#event-form .invalid-feedback").forEach((el) => (el.textContent = ""));
+      document.getElementById("form-alert").className = "alert alert-danger d-none";
+    }
+
+    function markInvalid(inputId, errorId, message) {
+      document.getElementById(inputId).classList.add("is-invalid");
+      document.getElementById(errorId).textContent = message;
+    }
+
+    function readForm() {
+      clearFormErrors();
+      const data = {
+        event_type: document.getElementById("f-type").value,
+        event_name: document.getElementById("f-name").value.trim(),
+        event_date: document.getElementById("f-date").value,
+        location: document.getElementById("f-location").value.trim(),
+        guest_count: Number(document.getElementById("f-guests").value || 0),
+        budget: Number(document.getElementById("f-budget").value || 0),
+        requirements: document.getElementById("f-requirements").value.trim(),
+      };
+
+      let valid = true;
+      if (!data.event_type) { markInvalid("f-type", "e-type", "Please choose an event type."); valid = false; }
+      if (!data.event_name) { markInvalid("f-name", "e-name", "Please enter an event name."); valid = false; }
+      if (!data.event_date) { markInvalid("f-date", "e-date", "Please choose a date."); valid = false; }
+      if (data.guest_count < 0) { markInvalid("f-guests", "e-guests", "Guest count cannot be negative."); valid = false; }
+      if (data.budget < 0) { markInvalid("f-budget", "e-budget", "Budget cannot be negative."); valid = false; }
+
+      return valid ? data : null;
+    }
+
+    async function saveEvent(event) {
+      event.preventDefault();
+      const data = readForm();
+      if (!data) return;
+
+      const saveBtn = document.getElementById("save-btn");
+      saveBtn.disabled = true;
+      document.getElementById("save-spinner").classList.remove("d-none");
+
+      try {
+        if (editingId) {
+          await api(`/api/events/${editingId}`, { method: "PUT", body: data });
+        } else {
+          await api("/api/events", { method: "POST", body: data });
+        }
+        modal.hide();
+        await loadEvents();
+      } catch (err) {
+        const box = document.getElementById("form-alert");
+        box.className = "alert alert-danger";
+        box.textContent = err.message;
+      } finally {
+        saveBtn.disabled = false;
+        document.getElementById("save-spinner").classList.add("d-none");
+      }
+    }
+
+    async function cancelEvent(id) {
+      const e = events.find((x) => x.event_id === id);
+      if (!e) return;
+      if (!confirm(`Cancel "${e.event_name}"? You can't edit a cancelled event afterwards.`)) return;
+
+      hidePageError();
+      try {
+        await api(`/api/events/${id}/cancel`, { method: "PUT" });
+        await loadEvents();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+  </script>
+</body>
+</html>

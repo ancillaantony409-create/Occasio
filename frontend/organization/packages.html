@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Packages | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="../customer/app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+
+        <div class="mb-4">
+          <h1 class="h3 mb-1">Packages</h1>
+          <p class="text-muted mb-0">Add, edit or remove the packages customers can book.</p>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-12 col-lg-5">
+            <div class="panel">
+              <div class="panel-head"><h2>Add a package</h2></div>
+              <form id="package-form" novalidate>
+                <div id="form-alert" class="alert alert-danger d-none"></div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="k-category">Service</label>
+                  <select id="k-category" class="form-select">
+                    <option value="catering">Catering</option>
+                    <option value="photography">Photography</option>
+                    <option value="decoration">Decoration</option>
+                  </select>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="k-name">Package name <span class="text-danger">*</span></label>
+                  <input id="k-name" class="form-control" placeholder="e.g. Silver Feast">
+                  <div class="invalid-feedback" id="k-name-error"></div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="k-price">Price (₹) <span class="text-danger">*</span></label>
+                  <input type="number" min="1" step="0.01" id="k-price" class="form-control">
+                  <div class="invalid-feedback" id="k-price-error"></div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="k-description">What's included</label>
+                  <textarea id="k-description" rows="3" class="form-control" placeholder="e.g. Vegetarian buffet for 100 guests"></textarea>
+                </div>
+                <button type="submit" class="btn btn-occ w-100" id="add-btn">Add package</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-7">
+            <div class="panel">
+              <div class="panel-head"><h2>Your packages</h2></div>
+              <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                  <thead><tr><th>Package</th><th>Service</th><th class="text-end">Price</th><th></th></tr></thead>
+                  <tbody id="package-rows"></tbody>
+                </table>
+              </div>
+              <div id="package-empty" class="empty-text d-none">No packages yet. Add your first package.</div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Edit package -->
+  <div class="modal fade" id="edit-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="edit-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-4">Edit package</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="edit-alert" class="alert alert-danger d-none"></div>
+            <div class="mb-3">
+              <label class="form-label fw-medium" for="e-category">Service</label>
+              <select id="e-category" class="form-select">
+                <option value="catering">Catering</option>
+                <option value="photography">Photography</option>
+                <option value="decoration">Decoration</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-medium" for="e-name">Package name <span class="text-danger">*</span></label>
+              <input id="e-name" class="form-control">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-medium" for="e-price">Price (₹) <span class="text-danger">*</span></label>
+              <input type="number" min="1" step="0.01" id="e-price" class="form-control">
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-medium" for="e-description">What's included</label>
+              <textarea id="e-description" rows="3" class="form-control"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-occ-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-occ" id="edit-save">Save changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../customer/app.js"></script>
+  <script src="org.js"></script>
+  <script>
+    let packages = [];
+    let editingId = null;
+    const editModal = new bootstrap.Modal(document.getElementById("edit-modal"));
+
+    async function loadPackages() {
+      hidePageError();
+      try {
+        packages = await api("/api/organization/packages");
+        document.getElementById("package-empty").classList.toggle("d-none", packages.length > 0);
+        document.getElementById("package-rows").innerHTML = packages.map((p) => `
+          <tr>
+            <td>
+              <div class="fw-medium">${esc(p.package_name)}</div>
+              <div class="small text-muted">${esc(p.description || "")}</div>
+            </td>
+            <td>${esc(labelize(p.service_category))}</td>
+            <td class="text-end">${money(p.price)}</td>
+            <td class="text-end text-nowrap">
+              <button class="btn btn-occ-light btn-sm" data-edit="${p.package_id}" title="Edit"><i class="fa-solid fa-pen"></i></button>
+              <button class="btn btn-outline-danger btn-sm" data-delete="${p.package_id}" title="Delete"><i class="fa-solid fa-trash"></i></button>
+            </td>
+          </tr>`).join("");
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    function showSuccess(message) {
+      const el = document.getElementById("page-alert");
+      el.className = "alert alert-success";
+      el.textContent = message;
+    }
+
+    function openEdit(id) {
+      const p = packages.find((x) => x.package_id === id);
+      if (!p) return;
+      editingId = id;
+      document.getElementById("e-category").value = p.service_category;
+      document.getElementById("e-name").value = p.package_name;
+      document.getElementById("e-price").value = p.price;
+      document.getElementById("e-description").value = p.description || "";
+      document.getElementById("edit-alert").className = "alert alert-danger d-none";
+      editModal.show();
+    }
+
+    async function saveEdit(event) {
+      event.preventDefault();
+      const alertBox = document.getElementById("edit-alert");
+      const name = document.getElementById("e-name").value.trim();
+      const price = Number(document.getElementById("e-price").value);
+      if (!name || price <= 0) {
+        alertBox.textContent = "Please enter a package name and a price above zero.";
+        alertBox.className = "alert alert-danger";
+        return;
+      }
+      const button = document.getElementById("edit-save");
+      button.disabled = true;
+      try {
+        await api(`/api/organization/packages/${editingId}`, {
+          method: "PUT",
+          body: {
+            service_category: document.getElementById("e-category").value,
+            package_name: name,
+            price: price,
+            description: document.getElementById("e-description").value.trim(),
+          },
+        });
+        editModal.hide();
+        showSuccess("Package updated.");
+        loadPackages();
+      } catch (err) {
+        alertBox.textContent = err.message;
+        alertBox.className = "alert alert-danger";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function deletePackage(id) {
+      const p = packages.find((x) => x.package_id === id);
+      if (!p || !confirm(`Delete "${p.package_name}"? This can't be undone.`)) return;
+      hidePageError();
+      try {
+        await api(`/api/organization/packages/${id}`, { method: "DELETE" });
+        showSuccess("Package deleted.");
+        loadPackages();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    async function addPackage(event) {
+      event.preventDefault();
+      const name = document.getElementById("k-name");
+      const price = document.getElementById("k-price");
+      const formAlert = document.getElementById("form-alert");
+      [name, price].forEach((el) => el.classList.remove("is-invalid"));
+      formAlert.className = "alert alert-danger d-none";
+
+      let valid = true;
+      if (!name.value.trim()) {
+        name.classList.add("is-invalid");
+        document.getElementById("k-name-error").textContent = "Please enter a package name.";
+        valid = false;
+      }
+      if (!Number(price.value) || Number(price.value) <= 0) {
+        price.classList.add("is-invalid");
+        document.getElementById("k-price-error").textContent = "Please enter a price greater than zero.";
+        valid = false;
+      }
+      if (!valid) return;
+
+      const button = document.getElementById("add-btn");
+      button.disabled = true;
+      try {
+        await api("/api/organization/packages", {
+          method: "POST",
+          body: {
+            service_category: document.getElementById("k-category").value,
+            package_name: name.value.trim(),
+            price: Number(price.value),
+            description: document.getElementById("k-description").value.trim(),
+          },
+        });
+        document.getElementById("package-form").reset();
+        showSuccess("Package added.");
+        loadPackages();
+      } catch (err) {
+        formAlert.textContent = err.message;
+        formAlert.className = "alert alert-danger";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    // Start-up code goes last, after every function and setting is ready
+    document.getElementById("package-form").addEventListener("submit", addPackage);
+    document.getElementById("edit-form").addEventListener("submit", saveEdit);
+    document.getElementById("package-rows").addEventListener("click", (e) => {
+      const edit = e.target.closest("[data-edit]");
+      const del = e.target.closest("[data-delete]");
+      if (edit) openEdit(Number(edit.dataset.edit));
+      if (del) deletePackage(Number(del.dataset.delete));
+    });
+    const user = requireOrganization();
+    if (user) {
+      renderOrgLayout("packages.html", user);
+      loadPackages();
+    }
+  </script>
+</body>
+</html>

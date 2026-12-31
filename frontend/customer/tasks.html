@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Event Tasks | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+          <div>
+            <h1 class="h3 mb-1">Event Tasks</h1>
+            <p class="text-muted mb-0">Your planning checklist for each event.</p>
+          </div>
+          <button class="btn btn-occ" id="add-btn"><i class="fa-solid fa-plus me-1"></i>Add task</button>
+        </div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-12 col-md-5">
+            <label class="form-label fw-medium" for="event-select">Event</label>
+            <select id="event-select" class="form-select"></select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label fw-medium" for="f-status">Show</label>
+            <select id="f-status" class="form-select">
+              <option value="all">All tasks</option>
+              <option value="pending">Pending</option>
+              <option value="done">Completed</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-4">
+            <label class="form-label fw-medium" for="f-priority">Priority</label>
+            <select id="f-priority" class="form-select">
+              <option value="">All priorities</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div id="task-list"></div>
+          <div id="task-empty" class="empty-text d-none">No tasks here yet. Add your first task.</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Task modal -->
+  <div class="modal fade" id="task-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="task-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-4" id="task-modal-title">New task</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="task-alert" class="alert alert-danger d-none"></div>
+            <div class="mb-3">
+              <label class="form-label fw-medium" for="t-title">Task</label>
+              <input id="t-title" class="form-control" placeholder="e.g. Book photographer">
+              <div class="invalid-feedback" id="t-title-error"></div>
+            </div>
+            <div class="row g-3">
+              <div class="col-6">
+                <label class="form-label fw-medium" for="t-priority">Priority</label>
+                <select id="t-priority" class="form-select">
+                  <option value="high">High</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label fw-medium" for="t-due">Due date</label>
+                <input type="date" id="t-due" class="form-control">
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-occ-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-occ" id="task-save">Save task</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+      </main>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const user = requireCustomer();
+    const taskModal = new bootstrap.Modal(document.getElementById("task-modal"));
+    let events = [];
+    let tasks = [];
+    let editingId = null;
+
+    if (user) {
+      renderLayout("tasks.html", user);
+      loadEvents();
+    }
+
+    document.getElementById("event-select").addEventListener("change", loadTasks);
+    document.getElementById("f-status").addEventListener("change", renderTasks);
+    document.getElementById("f-priority").addEventListener("change", renderTasks);
+    document.getElementById("add-btn").addEventListener("click", openAdd);
+    document.getElementById("task-form").addEventListener("submit", saveTask);
+
+    document.getElementById("task-list").addEventListener("click", (e) => {
+      const toggle = e.target.closest("[data-toggle]");
+      const edit = e.target.closest("[data-edit]");
+      const del = e.target.closest("[data-delete]");
+      if (toggle) toggleTask(Number(toggle.dataset.toggle));
+      if (edit) openEdit(Number(edit.dataset.edit));
+      if (del) deleteTask(Number(del.dataset.delete));
+    });
+
+    async function loadEvents() {
+      try {
+        const all = await api("/api/events");
+        events = all.filter((e) => e.status !== "cancelled" && e.status !== "completed");
+        const select = document.getElementById("event-select");
+        if (!events.length) {
+          select.innerHTML = `<option value="">No active events</option>`;
+          document.getElementById("task-list").innerHTML = "";
+          document.getElementById("task-empty").textContent = "Create an event first to add tasks.";
+          document.getElementById("task-empty").classList.remove("d-none");
+          return;
+        }
+        select.innerHTML = events.map((e) => `<option value="${e.event_id}">${esc(e.event_name)}</option>`).join("");
+        loadTasks();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    function currentEventId() {
+      return Number(document.getElementById("event-select").value);
+    }
+
+    async function loadTasks() {
+      hidePageError();
+      const id = currentEventId();
+      if (!id) return;
+      try {
+        tasks = await api(`/api/events/${id}/tasks`);
+        renderTasks();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    function renderTasks() {
+      const status = document.getElementById("f-status").value;
+      const priority = document.getElementById("f-priority").value;
+
+      let list = tasks.filter((t) =>
+        (status === "all" || (status === "done") === t.is_completed) &&
+        (!priority || t.priority === priority)
+      );
+
+      // Unfinished first, then by due date
+      list.sort((a, b) => (a.is_completed - b.is_completed) || (a.due_date || "9999").localeCompare(b.due_date || "9999"));
+
+      document.getElementById("task-empty").classList.toggle("d-none", list.length > 0);
+      document.getElementById("task-list").innerHTML = list.map((t) => `
+        <div class="d-flex align-items-center gap-3 py-3 border-bottom flex-wrap">
+          <input class="form-check-input mt-0" type="checkbox" style="width:1.25rem;height:1.25rem;cursor:pointer"
+                 data-toggle="${t.task_id}" ${t.is_completed ? "checked" : ""} aria-label="Mark complete">
+          <div class="flex-grow-1 ${t.is_completed ? "text-decoration-line-through text-muted" : ""}">
+            <div class="fw-medium">${esc(t.title)}</div>
+            <div class="small text-muted">${t.due_date ? "Due " + formatDate(t.due_date) : "No due date"}</div>
+          </div>
+          <span class="status-badge ${priorityClass(t.priority)}">${esc(labelize(t.priority))}</span>
+          <button class="btn btn-occ-light btn-sm" data-edit="${t.task_id}"><i class="fa-solid fa-pen"></i></button>
+          <button class="btn btn-outline-danger btn-sm" data-delete="${t.task_id}"><i class="fa-solid fa-trash"></i></button>
+        </div>`).join("");
+    }
+
+    function priorityClass(priority) {
+      if (priority === "high") return "status-cancelled";
+      if (priority === "medium") return "status-planning";
+      return "status-completed";
+    }
+
+    function openAdd() {
+      editingId = null;
+      document.getElementById("task-modal-title").textContent = "New task";
+      document.getElementById("task-form").reset();
+      document.getElementById("t-priority").value = "medium";
+      clearTaskErrors();
+      taskModal.show();
+    }
+
+    function openEdit(id) {
+      const t = tasks.find((x) => x.task_id === id);
+      if (!t) return;
+      editingId = id;
+      document.getElementById("task-modal-title").textContent = "Edit task";
+      document.getElementById("t-title").value = t.title;
+      document.getElementById("t-priority").value = t.priority;
+      document.getElementById("t-due").value = t.due_date || "";
+      clearTaskErrors();
+      taskModal.show();
+    }
+
+    function clearTaskErrors() {
+      document.getElementById("t-title").classList.remove("is-invalid");
+      document.getElementById("task-alert").className = "alert alert-danger d-none";
+    }
+
+    async function saveTask(event) {
+      event.preventDefault();
+      clearTaskErrors();
+      const title = document.getElementById("t-title").value.trim();
+      if (!title) {
+        document.getElementById("t-title").classList.add("is-invalid");
+        document.getElementById("t-title-error").textContent = "Please enter a task.";
+        return;
+      }
+
+      const body = {
+        title: title,
+        priority: document.getElementById("t-priority").value,
+        due_date: document.getElementById("t-due").value || null,
+      };
+
+      const save = document.getElementById("task-save");
+      save.disabled = true;
+      try {
+        if (editingId) {
+          const current = tasks.find((x) => x.task_id === editingId);
+          await api(`/api/tasks/${editingId}`, {
+            method: "PUT",
+            body: { ...body, is_completed: current ? current.is_completed : false },
+          });
+        } else {
+          await api(`/api/events/${currentEventId()}/tasks`, { method: "POST", body: body });
+        }
+        taskModal.hide();
+        loadTasks();
+      } catch (err) {
+        const box = document.getElementById("task-alert");
+        box.className = "alert alert-danger";
+        box.textContent = err.message;
+      } finally {
+        save.disabled = false;
+      }
+    }
+
+    async function toggleTask(id) {
+      const t = tasks.find((x) => x.task_id === id);
+      if (!t) return;
+      try {
+        await api(`/api/tasks/${id}`, {
+          method: "PUT",
+          body: { title: t.title, priority: t.priority, due_date: t.due_date, is_completed: !t.is_completed },
+        });
+        loadTasks();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    async function deleteTask(id) {
+      const t = tasks.find((x) => x.task_id === id);
+      if (!t || !confirm(`Delete "${t.title}"?`)) return;
+      try {
+        await api(`/api/tasks/${id}`, { method: "DELETE" });
+        loadTasks();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+  </script>
+</body>
+</html>

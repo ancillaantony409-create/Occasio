@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notifications | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="../customer/app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+          <div>
+            <h1 class="h3 mb-1">Notifications</h1>
+            <p class="text-muted mb-0" id="unread-text">Loading...</p>
+          </div>
+          <div class="d-flex gap-2">
+            <a href="dashboard.html" class="btn btn-occ-light">Back to dashboard</a>
+            <button class="btn btn-occ" id="read-all">Mark all as read</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div id="note-list"></div>
+          <div id="note-empty" class="empty-text d-none">You have no notifications yet.</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../customer/app.js"></script>
+  <script src="org.js"></script>
+  <script>
+    let notes = [];
+
+    function unreadCount() {
+      return notes.filter((n) => !n.is_read).length;
+    }
+
+    async function load() {
+      hidePageError();
+      try {
+        notes = await api("/api/notifications");
+        render();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    function render() {
+      const unread = unreadCount();
+      document.getElementById("unread-text").textContent = unread
+        ? `You have ${unread} unread notification${unread > 1 ? "s" : ""}.`
+        : "You're all caught up.";
+      document.getElementById("read-all").disabled = unread === 0;
+      document.getElementById("note-empty").classList.toggle("d-none", notes.length > 0);
+
+      document.getElementById("note-list").innerHTML = notes.map((n) => `
+        <div class="d-flex align-items-start gap-3 py-3 border-bottom">
+          <span style="width:10px;height:10px;border-radius:50%;margin-top:6px;flex-shrink:0;
+                background:${n.is_read ? "transparent" : "#5A333D"};
+                border:${n.is_read ? "1px solid #C9A8AC" : "none"}"></span>
+          <div class="flex-grow-1 ${n.is_read ? "text-muted" : ""}">
+            <div class="${n.is_read ? "" : "fw-medium"}">${esc(n.message)}</div>
+            <div class="small text-muted">${esc(String(n.created_at).slice(0, 16))}</div>
+          </div>
+          ${n.is_read ? "" : `<button class="btn btn-occ-light btn-sm" data-read="${n.notification_id}">Mark read</button>`}
+        </div>`).join("");
+    }
+
+    async function markOne(id) {
+      try {
+        await api(`/api/notifications/${id}/read`, { method: "PUT" });
+        const item = notes.find((n) => n.notification_id === id);
+        if (item) item.is_read = true;
+        render();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    async function markAll() {
+      const unread = notes.filter((n) => !n.is_read);
+      try {
+        await Promise.all(unread.map((n) => api(`/api/notifications/${n.notification_id}/read`, { method: "PUT" })));
+        notes.forEach((n) => (n.is_read = true));
+        render();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    // Start-up code goes last, after every function and setting is ready
+    document.getElementById("read-all").addEventListener("click", markAll);
+    document.getElementById("note-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-read]");
+      if (btn) markOne(Number(btn.dataset.read));
+    });
+
+    const user = requireOrganization();
+    if (user) {
+      renderOrgLayout("notifications.html", user);
+      load();
+    }
+  </script>
+</body>
+</html>

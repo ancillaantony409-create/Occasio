@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account | Occasio</title>
+  <link rel="icon" href="assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <style>
+    :root { --burgundy:#5A333D; --burgundy-dark:#46272F; --ivory:#FAF6F2; --beige:#EDE4DC; --mauve:#C9A8AC; --text:#34272A; }
+    body { font-family:"Segoe UI",system-ui,sans-serif; color:var(--text); background:var(--ivory); min-height:100vh; }
+    .hero { background: radial-gradient(circle at 20% 15%, rgba(237,228,220,.25) 0, transparent 35%), radial-gradient(circle at 80% 85%, rgba(201,168,172,.35) 0, transparent 40%), linear-gradient(160deg,#7a4a56 0%,var(--burgundy) 45%,#3a2129 100%); color:var(--ivory); position:relative; overflow:hidden; }
+    .hero-photo { position:absolute; inset:0; background:url("assets/wedding-bg.jpg") center/cover no-repeat; opacity:.35; mix-blend-mode:luminosity; }
+    .hero-content { position:relative; z-index:2; height:100%; display:flex; flex-direction:column; justify-content:space-between; padding:48px 56px; gap:24px; }
+    .brand-card { display:flex; flex-direction:column; align-items:flex-start; color:#fff; }
+    .brand-card img { width:170px; height:auto; margin-bottom:4px; }
+    .brand-name { font-family:Georgia,serif; font-size:1.4rem; letter-spacing:.5px; }
+    .brand-tag { font-size:.7rem; letter-spacing:2px; text-transform:uppercase; opacity:.85; }
+    .hero-title { font-family:Georgia,serif; font-size:3rem; line-height:1.15; margin-bottom:18px; max-width:520px; }
+    .hero-text { font-size:1.05rem; opacity:.92; max-width:460px; line-height:1.6; }
+    .hero-footer { font-size:.8rem; letter-spacing:2px; text-transform:uppercase; opacity:.75; }
+    .form-side { background:linear-gradient(160deg,var(--beige) 0%,var(--ivory) 100%); padding:32px 16px; }
+    .form-card { background:#fff; border:1px solid var(--mauve); border-radius:18px; padding:40px; width:100%; max-width:460px; box-shadow:0 12px 34px rgba(90,51,61,.09); }
+    .form-card h1 { font-family:Georgia,serif; font-size:2rem; color:var(--burgundy); }
+    .role-tabs { display:flex; border-bottom:1px solid var(--mauve); margin-bottom:22px; }
+    .role-tab { flex:1; background:none; border:none; padding:10px 4px; font-size:.9rem; color:#7a6a6e; border-bottom:3px solid transparent; margin-bottom:-1px; cursor:pointer; }
+    .role-tab.active { color:var(--burgundy); font-weight:600; border-bottom-color:var(--burgundy); }
+    .input-group-text { background:var(--beige); color:var(--burgundy); border-color:var(--mauve); }
+    .btn-toggle { background:var(--beige); color:var(--burgundy); border-color:var(--mauve); }
+    .form-control, .form-select { border-color:var(--mauve); padding:10px 14px; }
+    .form-control:focus, .form-select:focus { border-color:var(--burgundy); box-shadow:0 0 0 .2rem rgba(201,168,172,.35); }
+    .req { color:#b02a37; }
+    .doc-box { background:#fbf6f4; border:1px dashed var(--mauve); border-radius:12px; padding:14px; }
+    .login-link { color:var(--burgundy); font-weight:600; }
+    .btn-register { background:var(--burgundy); color:#fff; border:none; border-radius:10px; padding:12px; font-weight:500; }
+    .btn-register:hover, .btn-register:focus { background:var(--burgundy-dark); color:#fff; }
+    .btn-register:disabled { opacity:.7; }
+    @media (max-width: 991.98px) {
+      .hero { min-height:auto; }
+      .hero-content { padding:28px 24px; gap:18px; }
+      .brand-card img { width:110px; }
+      .hero-title { font-size:2rem; margin-bottom:10px; }
+      .hero-footer { display:none; }
+      .form-card { padding:30px 22px; }
+    }
+    @media (max-width: 575.98px) {
+      .hero-content { padding:22px 18px; gap:12px; }
+      .brand-card img { width:80px; }
+      .hero-title { font-size:1.5rem; }
+      .hero-text { display:none; }
+      .form-card { padding:24px 18px; }
+      .form-control, .form-select { font-size:16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container-fluid p-0">
+    <div class="row g-0 min-vh-100">
+
+      <section class="col-lg-5 hero">
+        <div class="hero-photo" aria-hidden="true"></div>
+        <div class="hero-content">
+          <div class="brand-card">
+            <img src="assets/logo-transparent.png" alt="Occasio logo" onerror="this.src='assets/logo.jpg'">
+            <div class="brand-name">Occasio</div>
+            <div class="brand-tag">Plan &middot; Organize &middot; Celebrate</div>
+          </div>
+          <div>
+            <h2 class="hero-title">Start Planning Your Dream Event</h2>
+            <p class="hero-text">Create an account to plan celebrations, book trusted providers, reserve venues and keep every detail in one place.</p>
+          </div>
+          <div class="hero-footer">Your perfect event, our priority</div>
+        </div>
+      </section>
+
+      <section class="col-lg-7 form-side d-flex align-items-center justify-content-center">
+        <div class="form-card">
+          <h1 class="mb-1">Create Your Account</h1>
+          <p class="text-muted mb-4">Join Occasio today</p>
+
+          <div class="role-tabs" role="tablist">
+            <button type="button" class="role-tab active" data-role="customer">Customer</button>
+            <button type="button" class="role-tab" data-role="organization">Organization</button>
+            <button type="button" class="role-tab" data-role="venue_owner">Venue Owner</button>
+          </div>
+
+          <div id="alert-box" class="alert d-none" role="alert"></div>
+
+          <form id="register-form" novalidate>
+            <div class="mb-3">
+              <label for="full-name" class="form-label fw-medium" id="name-label">Full name <span class="req">*</span></label>
+              <div class="input-group has-validation">
+                <span class="input-group-text"><i class="fa-regular fa-user"></i></span>
+                <input type="text" id="full-name" class="form-control" placeholder="Your full name">
+                <div class="invalid-feedback" id="name-error"></div>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="email" class="form-label fw-medium">Email address <span class="req">*</span></label>
+              <div class="input-group has-validation">
+                <span class="input-group-text"><i class="fa-regular fa-envelope"></i></span>
+                <input type="email" id="email" class="form-control" placeholder="you@example.com" autocomplete="email">
+                <div class="invalid-feedback" id="email-error"></div>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="phone" class="form-label fw-medium">Phone number <span class="req" id="phone-req">*</span></label>
+              <div class="input-group has-validation">
+                <span class="input-group-text"><i class="fa-solid fa-phone"></i></span>
+                <input type="tel" id="phone" class="form-control" placeholder="Mobile number" autocomplete="tel">
+                <div class="invalid-feedback" id="phone-error"></div>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="password" class="form-label fw-medium">Password <span class="req">*</span></label>
+              <div class="input-group has-validation">
+                <span class="input-group-text"><i class="fa-solid fa-lock"></i></span>
+                <input type="password" id="password" class="form-control" placeholder="At least 6 characters" autocomplete="new-password">
+                <button type="button" class="btn btn-toggle" data-target="password" aria-label="Show password"><i class="fa-regular fa-eye"></i></button>
+                <div class="invalid-feedback" id="password-error"></div>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="confirm-password" class="form-label fw-medium">Confirm password <span class="req">*</span></label>
+              <div class="input-group has-validation">
+                <span class="input-group-text"><i class="fa-solid fa-lock"></i></span>
+                <input type="password" id="confirm-password" class="form-control" placeholder="Re-enter your password" autocomplete="new-password">
+                <button type="button" class="btn btn-toggle" data-target="confirm-password" aria-label="Show password"><i class="fa-regular fa-eye"></i></button>
+                <div class="invalid-feedback" id="confirm-error"></div>
+              </div>
+            </div>
+
+            <!-- Verification documents (providers only) -->
+            <div id="doc-section" class="doc-box mb-3 d-none">
+              <div class="fw-medium mb-1">Verification documents <span class="req">*</span></div>
+              <div class="small text-muted mb-3">JPG, PNG or PDF, up to 2 MB each. An admin checks these before your account is activated.</div>
+
+              <div class="mb-3">
+                <label for="id-proof" class="form-label small fw-medium">Owner's government ID</label>
+                <input type="file" id="id-proof" class="form-control" accept="image/jpeg,image/png,application/pdf">
+                <div class="invalid-feedback" id="id-proof-error"></div>
+              </div>
+              <div>
+                <label for="business-doc" class="form-label small fw-medium" id="business-doc-label">Business registration or trade licence</label>
+                <input type="file" id="business-doc" class="form-control" accept="image/jpeg,image/png,application/pdf">
+                <div class="invalid-feedback" id="business-doc-error"></div>
+              </div>
+            </div>
+
+            <div class="form-check mb-4">
+              <input class="form-check-input" type="checkbox" id="terms">
+              <label class="form-check-label small" for="terms">I agree to the Terms of Service and Privacy Policy</label>
+              <div class="text-danger small mt-1 d-none" id="terms-error">Please accept the terms to continue.</div>
+            </div>
+
+            <button type="submit" id="register-btn" class="btn btn-register w-100">
+              <span id="spinner" class="spinner-border spinner-border-sm me-2 d-none"></span>
+              <span id="btn-text">Create Account</span>
+            </button>
+          </form>
+
+          <p class="text-center small mt-4 mb-0">Already have an account? <a href="login.html" class="login-link">Sign in</a></p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const API_BASE_URL = "http://127.0.0.1:5000";
+    const MAX_BYTES = 2 * 1024 * 1024;
+    const ALLOWED = ["jpg", "jpeg", "png", "pdf"];
+
+    const form = document.getElementById("register-form");
+    const alertBox = document.getElementById("alert-box");
+    const registerBtn = document.getElementById("register-btn");
+    const spinner = document.getElementById("spinner");
+    const btnText = document.getElementById("btn-text");
+    const tabs = document.querySelectorAll(".role-tab");
+    const docSection = document.getElementById("doc-section");
+    const termsBox = document.getElementById("terms");
+    const termsError = document.getElementById("terms-error");
+
+    const fields = {
+      name: document.getElementById("full-name"),
+      email: document.getElementById("email"),
+      phone: document.getElementById("phone"),
+      password: document.getElementById("password"),
+      confirm: document.getElementById("confirm-password"),
+      idProof: document.getElementById("id-proof"),
+      businessDoc: document.getElementById("business-doc"),
+    };
+
+    let selectedRole = "customer";
+
+    const ROLE_TEXT = {
+      customer: { nameLabel: "Full name", placeholder: "Your full name", phoneRequired: false,
+        success: "Account created. You can now sign in." },
+      organization: { nameLabel: "Organization name", placeholder: "e.g. Dream Catering", phoneRequired: true,
+        businessLabel: "Business registration or trade licence",
+        success: "Thank you. An admin will check your documents before your account is activated." },
+      venue_owner: { nameLabel: "Full name", placeholder: "Your full name", phoneRequired: true,
+        businessLabel: "Proof of ownership or lease for the venue",
+        success: "Thank you. An admin will check your documents before your venue account is activated." },
+    };
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        selectedRole = tab.dataset.role;
+        tabs.forEach((t) => t.classList.toggle("active", t === tab));
+        const text = ROLE_TEXT[selectedRole];
+        document.getElementById("name-label").innerHTML = `${text.nameLabel} <span class="req">*</span>`;
+        fields.name.placeholder = text.placeholder;
+        document.getElementById("phone-req").classList.toggle("d-none", !text.phoneRequired);
+        docSection.classList.toggle("d-none", selectedRole === "customer");
+        if (text.businessLabel) document.getElementById("business-doc-label").textContent = text.businessLabel;
+        hideAlert();
+      });
+    });
+
+    document.querySelectorAll(".btn-toggle").forEach((button) => {
+      button.addEventListener("click", () => {
+        const input = document.getElementById(button.dataset.target);
+        const showing = input.type === "text";
+        input.type = showing ? "password" : "text";
+        button.querySelector("i").className = showing ? "fa-regular fa-eye" : "fa-regular fa-eye-slash";
+      });
+    });
+
+    function showAlert(message, type) {
+      alertBox.className = `alert alert-${type}`;
+      alertBox.textContent = message;
+    }
+    function hideAlert() {
+      alertBox.className = "alert d-none";
+      alertBox.textContent = "";
+    }
+    function setLoading(isLoading) {
+      registerBtn.disabled = isLoading;
+      spinner.classList.toggle("d-none", !isLoading);
+      btnText.textContent = isLoading ? "Creating account..." : "Create Account";
+    }
+    function markError(input, errorEl, message) {
+      input.classList.add("is-invalid");
+      errorEl.textContent = message;
+    }
+    function clearErrors() {
+      Object.values(fields).forEach((input) => input.classList.remove("is-invalid"));
+      ["name-error", "email-error", "phone-error", "password-error", "confirm-error",
+       "id-proof-error", "business-doc-error"].forEach((id) => (document.getElementById(id).textContent = ""));
+      termsError.classList.add("d-none");
+    }
+
+    function checkFile(input, errorEl, label) {
+      const file = input.files[0];
+      if (!file) return markError(input, errorEl, `Please upload the ${label}.`), false;
+      const ext = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "";
+      if (!ALLOWED.includes(ext)) return markError(input, errorEl, "Only JPG, PNG or PDF files are allowed."), false;
+      if (file.size > MAX_BYTES) return markError(input, errorEl, "The file must be 2 MB or smaller."), false;
+      return true;
+    }
+
+    function validate() {
+      clearErrors();
+      let valid = true;
+      const name = fields.name.value.trim();
+      const email = fields.email.value.trim();
+      const phone = fields.phone.value.trim();
+      const password = fields.password.value;
+      const confirm = fields.confirm.value;
+
+      if (!name) {
+        markError(fields.name, document.getElementById("name-error"),
+          selectedRole === "organization" ? "Please enter your organization name." : "Please enter your full name.");
+        valid = false;
+      }
+      if (!email) {
+        markError(fields.email, document.getElementById("email-error"), "Please enter your email address.");
+        valid = false;
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        markError(fields.email, document.getElementById("email-error"), "Please enter a valid email address.");
+        valid = false;
+      }
+      if (ROLE_TEXT[selectedRole].phoneRequired && !phone) {
+        markError(fields.phone, document.getElementById("phone-error"), "Please enter a phone number.");
+        valid = false;
+      } else if (phone && !/^[0-9+\-\s]{7,15}$/.test(phone)) {
+        markError(fields.phone, document.getElementById("phone-error"), "Please enter a valid phone number.");
+        valid = false;
+      }
+      if (!password) {
+        markError(fields.password, document.getElementById("password-error"), "Please create a password.");
+        valid = false;
+      } else if (password.length < 6) {
+        markError(fields.password, document.getElementById("password-error"), "Password must be at least 6 characters.");
+        valid = false;
+      }
+      if (!confirm) {
+        markError(fields.confirm, document.getElementById("confirm-error"), "Please confirm your password.");
+        valid = false;
+      } else if (confirm !== password) {
+        markError(fields.confirm, document.getElementById("confirm-error"), "Passwords do not match.");
+        valid = false;
+      }
+      if (selectedRole !== "customer") {
+        if (!checkFile(fields.idProof, document.getElementById("id-proof-error"), "owner's ID")) valid = false;
+        if (!checkFile(fields.businessDoc, document.getElementById("business-doc-error"), "business document")) valid = false;
+      }
+      if (!termsBox.checked) {
+        termsError.classList.remove("d-none");
+        valid = false;
+      }
+      return valid;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      hideAlert();
+      if (!validate()) return;
+
+      setLoading(true);
+      try {
+        let response;
+        if (selectedRole === "customer") {
+          response = await fetch(API_BASE_URL + "/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              full_name: fields.name.value.trim(),
+              email: fields.email.value.trim(),
+              phone: fields.phone.value.trim(),
+              password: fields.password.value,
+              role: "customer",
+            }),
+          });
+        } else {
+          const body = new FormData();
+          body.append("full_name", fields.name.value.trim());
+          body.append("email", fields.email.value.trim());
+          body.append("phone", fields.phone.value.trim());
+          body.append("password", fields.password.value);
+          body.append("role", selectedRole);
+          body.append("id_proof", fields.idProof.files[0]);
+          body.append("business_doc", fields.businessDoc.files[0]);
+          response = await fetch(API_BASE_URL + "/api/auth/register-provider", { method: "POST", body: body });
+        }
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          if (response.status === 409) {
+            markError(fields.email, document.getElementById("email-error"), "This email is already registered.");
+          } else {
+            showAlert(data.error || "Registration failed. Please try again.", "danger");
+          }
+          return;
+        }
+
+        showAlert(ROLE_TEXT[selectedRole].success, "success");
+        form.reset();
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.role === selectedRole));
+      } catch (error) {
+        showAlert("Could not reach the server. Make sure the Python backend is running.", "danger");
+      } finally {
+        setLoading(false);
+      }
+    });
+  </script>
+</body>
+</html>

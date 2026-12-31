@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Availability | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="../customer/app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+
+        <div class="mb-4">
+          <h1 class="h3 mb-1">Availability</h1>
+          <p class="text-muted mb-0">Mark the dates you can take on bookings. Dates you block are shown to you as unavailable.</p>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-12 col-lg-5">
+            <div class="panel">
+              <div class="panel-head"><h2>Set a date</h2></div>
+              <form id="avail-form" novalidate>
+                <div id="form-alert" class="alert alert-danger d-none"></div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="a-date">Date <span class="text-danger">*</span></label>
+                  <input type="date" id="a-date" class="form-control">
+                  <div class="invalid-feedback" id="a-date-error"></div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium d-block">Status <span class="text-danger">*</span></label>
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="a-status" id="a-yes" value="1" checked>
+                    <label class="form-check-label" for="a-yes">Available</label>
+                  </div>
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="a-status" id="a-no" value="0">
+                    <label class="form-check-label" for="a-no">Not available</label>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-occ w-100" id="a-save">Save</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-7">
+            <div class="panel">
+              <div class="panel-head"><h2>Upcoming dates</h2></div>
+              <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                  <thead><tr><th>Date</th><th>Status</th></tr></thead>
+                  <tbody id="avail-rows"></tbody>
+                </table>
+              </div>
+              <div id="avail-empty" class="empty-text d-none">No dates set yet. Dates you haven't set are treated as available.</div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../customer/app.js"></script>
+  <script src="org.js"></script>
+  <script>
+    async function load() {
+      hidePageError();
+      try {
+        const rows = await api("/api/organization/availability");
+        document.getElementById("avail-empty").classList.toggle("d-none", rows.length > 0);
+        document.getElementById("avail-rows").innerHTML = rows.map((r) => `
+          <tr>
+            <td>${formatDate(r.available_date)}</td>
+            <td><span class="status-badge ${r.is_available ? "status-confirmed" : "status-cancelled"}">
+              ${r.is_available ? "Available" : "Not available"}</span></td>
+          </tr>`).join("");
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    async function save(event) {
+      event.preventDefault();
+      const dateInput = document.getElementById("a-date");
+      const alertBox = document.getElementById("form-alert");
+      dateInput.classList.remove("is-invalid");
+      alertBox.className = "alert alert-danger d-none";
+
+      if (!dateInput.value) {
+        dateInput.classList.add("is-invalid");
+        document.getElementById("a-date-error").textContent = "Please choose a date.";
+        return;
+      }
+
+      const available = document.querySelector('input[name="a-status"]:checked').value === "1";
+      const button = document.getElementById("a-save");
+      button.disabled = true;
+      try {
+        await api("/api/organization/availability", {
+          method: "PUT",
+          body: { date: dateInput.value, is_available: available },
+        });
+        const el = document.getElementById("page-alert");
+        el.className = "alert alert-success";
+        el.textContent = "Availability saved.";
+        load();
+      } catch (err) {
+        alertBox.textContent = err.message;
+        alertBox.className = "alert alert-danger";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    // Start-up code goes last, after every function and setting is ready
+    document.getElementById("avail-form").addEventListener("submit", save);
+    const user = requireOrganization();
+    if (user) {
+      renderOrgLayout("availability.html", user);
+      load();
+    }
+  </script>
+</body>
+</html>

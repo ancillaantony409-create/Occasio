@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Approvals | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="../customer/app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+
+        <div class="mb-4">
+          <h1 class="h3 mb-1">Approvals</h1>
+          <p class="text-muted mb-0">Check each provider's documents, then approve or decline the account.</p>
+        </div>
+
+        <div id="approval-list" class="row g-3"></div>
+        <div id="approval-empty" class="empty-text d-none">No accounts are waiting for approval.</div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Decline modal -->
+  <div class="modal fade" id="decline-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="decline-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-4">Decline account</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="decline-alert" class="alert alert-danger d-none"></div>
+            <label class="form-label fw-medium" for="decline-reason">Reason (the provider will see this) <span class="text-danger">*</span></label>
+            <textarea id="decline-reason" rows="4" class="form-control" placeholder="e.g. The ID photo is unreadable. Please upload a clearer copy."></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-occ-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-outline-danger" id="decline-submit">Decline account</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../customer/app.js"></script>
+  <script src="admin.js"></script>
+  <script>
+    const user = requireAdmin();
+    let declineTarget = null;
+    const declineModal = new bootstrap.Modal(document.getElementById("decline-modal"));
+
+    if (user) {
+      renderAdminLayout("approvals.html", user);
+      load();
+    }
+
+    document.getElementById("approval-list").addEventListener("click", (e) => {
+      const approve = e.target.closest("[data-approve]");
+      const decline = e.target.closest("[data-decline]");
+      const doc = e.target.closest("[data-view-doc]");
+      if (approve) review(Number(approve.dataset.approve), "approve", "");
+      if (decline) openDecline(Number(decline.dataset.decline));
+      if (doc) viewDocument(Number(doc.dataset.viewDoc));
+    });
+    document.getElementById("decline-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const reason = document.getElementById("decline-reason").value.trim();
+      const alertBox = document.getElementById("decline-alert");
+      if (!reason) {
+        alertBox.className = "alert alert-danger";
+        alertBox.textContent = "Please give a reason so the provider knows what to fix.";
+        return;
+      }
+      review(declineTarget, "decline", reason);
+    });
+
+    async function load() {
+      hidePageError();
+      try {
+        const accounts = await api("/api/admin/pending");
+        // Load each account's documents alongside it
+        const withDocs = await Promise.all(accounts.map(async (a) => ({
+          ...a,
+          docs: await api(`/api/admin/users/${a.user_id}/documents`).catch(() => []),
+        })));
+        document.getElementById("approval-empty").classList.toggle("d-none", withDocs.length > 0);
+        document.getElementById("approval-list").innerHTML = withDocs.map(card).join("");
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    function docLabel(type) {
+      return type === "id_proof" ? "Owner's ID" : "Business document";
+    }
+
+    function card(a) {
+      const docs = a.docs.length
+        ? a.docs.map((d) => `
+            <button class="btn btn-occ-light btn-sm me-2 mb-2" data-view-doc="${d.document_id}">
+              <i class="fa-regular fa-file me-1"></i>${esc(docLabel(d.document_type))}
+            </button>`).join("")
+        : `<span class="small text-danger">No documents uploaded</span>`;
+
+      return `
+        <div class="col-12 col-lg-6">
+          <div class="event-card">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <h3 class="h6 mb-0">${esc(a.full_name)}</h3>
+              <span class="pill">${esc(ROLE_LABELS[a.role] || labelize(a.role))}</span>
+            </div>
+            <div class="meta"><i class="fa-regular fa-envelope me-2"></i>${esc(a.email)}</div>
+            <div class="meta"><i class="fa-solid fa-phone me-2"></i>${esc(a.phone || "No phone given")}</div>
+            <div class="meta"><i class="fa-regular fa-calendar me-2"></i>Registered ${esc(String(a.created_at).slice(0, 10))}</div>
+            <div class="mt-3 mb-2 fw-medium small">Documents</div>
+            <div>${docs}</div>
+            <div class="actions flex-wrap">
+              <button class="btn btn-occ btn-sm" data-approve="${a.user_id}"><i class="fa-solid fa-check me-1"></i>Approve</button>
+              <button class="btn btn-outline-danger btn-sm" data-decline="${a.user_id}"><i class="fa-solid fa-xmark me-1"></i>Decline</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // Opens the document in a new tab. The token is sent in the request header.
+    async function viewDocument(id) {
+      const win = window.open("", "_blank");
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/admin/documents/${id}/file`, {
+          headers: { Authorization: `Bearer ${getToken()}` },
+        });
+        if (!response.ok) throw new Error("Could not open the document.");
+        const blob = await response.blob();
+        win.location.href = URL.createObjectURL(blob);
+      } catch (err) {
+        if (win) win.close();
+        showPageError(err.message);
+      }
+    }
+
+    function openDecline(id) {
+      declineTarget = id;
+      document.getElementById("decline-reason").value = "";
+      document.getElementById("decline-alert").className = "alert alert-danger d-none";
+      declineModal.show();
+    }
+
+    async function review(id, decision, reason) {
+      hidePageError();
+      try {
+        await api(`/api/admin/users/${id}/review`, { method: "PUT", body: { decision, reason } });
+        declineModal.hide();
+        const el = document.getElementById("page-alert");
+        el.className = "alert alert-success";
+        el.textContent = decision === "approve" ? "Account approved." : "Account declined. The provider has been told why.";
+        load();
+      } catch (err) {
+        if (decision === "decline") {
+          const box = document.getElementById("decline-alert");
+          box.className = "alert alert-danger";
+          box.textContent = err.message;
+        } else {
+          showPageError(err.message);
+        }
+      }
+    }
+  </script>
+</body>
+</html>

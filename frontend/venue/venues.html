@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Venues | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="../customer/app.css" rel="stylesheet">
+  <style>
+    .req { color: #b02a37; }
+    .modal-dialog-scrollable .modal-content { max-height: calc(100vh - 2rem); }
+    #fac-menu { min-width: 100%; max-height: 260px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+          <div>
+            <h1 class="h3 mb-1">Manage Venues</h1>
+            <p class="text-muted mb-0">Add venues and photos. Customers see these when they search.</p>
+          </div>
+          <button class="btn btn-occ" id="add-btn"><i class="fa-solid fa-plus me-1"></i>Add venue</button>
+        </div>
+
+        <div class="panel">
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead><tr><th>Photo</th><th>Venue</th><th>Location</th><th>Capacity</th><th class="text-end">Rent</th><th></th></tr></thead>
+              <tbody id="venue-rows"></tbody>
+            </table>
+          </div>
+          <div id="venue-empty" class="empty-text d-none">No venues yet. Add your first venue.</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Venue modal -->
+  <div class="modal fade" id="venue-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <form id="venue-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-4" id="venue-title">Add venue</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="venue-alert" class="alert alert-danger d-none"></div>
+            <p class="small text-muted mb-3"><span class="req">*</span> Required</p>
+
+            <div class="row g-3">
+              <div class="col-12">
+                <label class="form-label fw-medium" for="v-name">Venue name <span class="req">*</span></label>
+                <input id="v-name" class="form-control" placeholder="e.g. Green Gardens Hall">
+                <div class="invalid-feedback" id="v-name-error"></div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-medium" for="v-location">Location <span class="req">*</span></label>
+                <input id="v-location" class="form-control" placeholder="e.g. Kochi">
+                <div class="invalid-feedback" id="v-location-error"></div>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-medium" for="v-capacity">Capacity (guests) <span class="req">*</span></label>
+                <input type="number" min="1" id="v-capacity" class="form-control">
+                <div class="invalid-feedback" id="v-capacity-error"></div>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-medium" for="v-price">Rent (₹) <span class="req">*</span></label>
+                <input type="number" min="0" step="0.01" id="v-price" class="form-control">
+                <div class="invalid-feedback" id="v-price-error"></div>
+              </div>
+
+              <div class="col-12">
+                <label class="form-label fw-medium">Facilities <span class="req">*</span></label>
+                <div class="dropdown" data-bs-auto-close="outside">
+                  <button type="button" class="btn btn-light w-100 text-start d-flex justify-content-between align-items-center border"
+                          id="fac-button" data-bs-toggle="dropdown" aria-expanded="false"
+                          style="border-color:#C9A8AC">
+                    <span id="fac-summary" class="text-truncate">Select facilities</span>
+                    <i class="fa-solid fa-chevron-down small ms-2"></i>
+                  </button>
+                  <div class="dropdown-menu p-2" id="fac-menu"></div>
+                </div>
+                <div class="text-danger small mt-1 d-none" id="fac-error">Please select at least one facility.</div>
+              </div>
+
+              <div class="col-12">
+                <label class="form-label fw-medium" for="v-description">Description</label>
+                <textarea id="v-description" rows="3" class="form-control" placeholder="Describe the venue for customers"></textarea>
+              </div>
+            </div>
+
+            <!-- Photos (available after the venue is saved) -->
+            <div class="mt-4 pt-3 border-top" id="photo-section">
+              <h3 class="h6 mb-2">Photos</h3>
+              <div id="photo-note" class="small text-muted mb-2">Save the venue first, then add photos.</div>
+              <div id="photo-grid" class="d-flex flex-wrap gap-2 mb-3"></div>
+              <div class="d-flex gap-2 align-items-center flex-wrap">
+                <input type="file" id="photo-input" class="form-control" accept="image/jpeg,image/png" multiple style="max-width:340px" disabled>
+                <button type="button" class="btn btn-occ-light" id="upload-btn" disabled>Upload</button>
+              </div>
+              <div class="form-text">JPG or PNG, up to 2 MB each, maximum 6 photos.</div>
+              <div id="photo-alert" class="alert alert-danger d-none mt-2"></div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-occ-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-occ" id="venue-save">Save venue</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../customer/app.js"></script>
+  <script src="venue.js"></script>
+  <script>
+    const FACILITIES = [
+      "Parking", "Air conditioning", "Stage", "Dining hall", "Garden area", "Kitchen",
+      "Generator backup", "Wheelchair access", "Sound system", "Bridal room", "Power backup",
+    ];
+
+    const user = requireVenueOwner();
+    let venues = [];
+    let photos = {};
+    let editingId = null;
+    const venueModal = new bootstrap.Modal(document.getElementById("venue-modal"));
+
+    if (user) {
+      renderVenueLayout("venues.html", user);
+      loadVenues();
+    }
+
+    document.getElementById("add-btn").addEventListener("click", openAdd);
+    document.getElementById("venue-form").addEventListener("submit", saveVenue);
+    document.getElementById("upload-btn").addEventListener("click", uploadSelected);
+    document.getElementById("venue-rows").addEventListener("click", (e) => {
+      const edit = e.target.closest("[data-edit]");
+      const del = e.target.closest("[data-delete]");
+      if (edit) openEdit(Number(edit.dataset.edit));
+      if (del) deleteVenue(Number(del.dataset.delete));
+    });
+    document.getElementById("photo-grid").addEventListener("click", (e) => {
+      const remove = e.target.closest("[data-remove-photo]");
+      if (remove) removePhoto(Number(remove.dataset.removePhoto));
+    });
+    document.getElementById("fac-menu").addEventListener("change", () => {
+      updateFacilitySummary();
+      document.getElementById("fac-error").classList.add("d-none");
+    });
+
+    // ---------- Facilities dropdown ----------
+    function selectedFacilities() {
+      return [...document.querySelectorAll(".fac-box:checked")].map((box) => box.value);
+    }
+
+    function updateFacilitySummary() {
+      const chosen = selectedFacilities();
+      document.getElementById("fac-summary").textContent = chosen.length ? chosen.join(", ") : "Select facilities";
+    }
+
+    // Shows the standard list, plus any older facility text that isn't on it
+    function renderFacilityMenu(chosen = []) {
+      const all = [...new Set([...FACILITIES, ...chosen])];
+      document.getElementById("fac-menu").innerHTML = all.map((f, i) => `
+        <div class="form-check py-1">
+          <input class="form-check-input fac-box" type="checkbox" value="${esc(f)}" id="fac-${i}" ${chosen.includes(f) ? "checked" : ""}>
+          <label class="form-check-label" for="fac-${i}">${esc(f)}</label>
+        </div>`).join("");
+      updateFacilitySummary();
+    }
+
+    // ---------- Table ----------
+    async function loadVenues() {
+      hidePageError();
+      try {
+        venues = await api("/api/venues");
+        photos = {};
+        await Promise.all(venues.map(async (v) => {
+          photos[v.venue_id] = await api(`/api/venues/${v.venue_id}/images`).catch(() => []);
+        }));
+        renderTable();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    function renderTable() {
+      document.getElementById("venue-empty").classList.toggle("d-none", venues.length > 0);
+      document.getElementById("venue-rows").innerHTML = venues.map((v) => {
+        const list = photos[v.venue_id] || [];
+        const thumb = list.length
+          ? `<img src="${API_BASE_URL}${list[0].url}" alt="" class="venue-thumb">`
+          : `<div class="venue-thumb-empty"><i class="fa-regular fa-image"></i></div>`;
+        return `
+          <tr>
+            <td style="width:90px">${thumb}</td>
+            <td>
+              <div class="fw-medium">${esc(v.venue_name)}</div>
+              <div class="small text-muted">${esc(v.facilities || "")}</div>
+            </td>
+            <td>${esc(v.location || "—")}</td>
+            <td>${Number(v.capacity || 0)} guests</td>
+            <td class="text-end">${money(v.rental_price)}</td>
+            <td class="text-end text-nowrap">
+              <button class="btn btn-occ-light btn-sm" data-edit="${v.venue_id}" title="Edit"><i class="fa-solid fa-pen"></i></button>
+              <button class="btn btn-outline-danger btn-sm" data-delete="${v.venue_id}" title="Delete"><i class="fa-solid fa-trash"></i></button>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    // ---------- Form ----------
+    function clearErrors() {
+      ["v-name", "v-location", "v-capacity", "v-price"].forEach((id) => document.getElementById(id).classList.remove("is-invalid"));
+      document.getElementById("fac-error").classList.add("d-none");
+      document.getElementById("venue-alert").className = "alert alert-danger d-none";
+      document.getElementById("photo-alert").className = "alert alert-danger d-none mt-2";
+    }
+
+    function setPhotoSection(enabled) {
+      document.getElementById("photo-input").disabled = !enabled;
+      document.getElementById("upload-btn").disabled = !enabled;
+      document.getElementById("photo-note").classList.toggle("d-none", enabled);
+    }
+
+    function openAdd() {
+      editingId = null;
+      document.getElementById("venue-title").textContent = "Add venue";
+      document.getElementById("venue-form").reset();
+      renderFacilityMenu([]);
+      document.getElementById("photo-grid").innerHTML = "";
+      document.getElementById("photo-input").value = "";
+      setPhotoSection(false);
+      clearErrors();
+      venueModal.show();
+    }
+
+    function openEdit(id) {
+      const v = venues.find((x) => x.venue_id === id);
+      if (!v) return;
+      editingId = id;
+      document.getElementById("venue-title").textContent = "Edit venue";
+      document.getElementById("v-name").value = v.venue_name;
+      document.getElementById("v-location").value = v.location || "";
+      document.getElementById("v-capacity").value = v.capacity || "";
+      document.getElementById("v-price").value = v.rental_price || 0;
+      document.getElementById("v-description").value = v.description || "";
+      renderFacilityMenu((v.facilities || "").split(",").map((s) => s.trim()).filter(Boolean));
+      document.getElementById("photo-input").value = "";
+      setPhotoSection(true);
+      renderPhotoGrid(id);
+      clearErrors();
+      venueModal.show();
+    }
+
+    function validateForm() {
+      clearErrors();
+      let valid = true;
+      const checks = [
+        ["v-name", "v-name-error", "Please enter the venue name."],
+        ["v-location", "v-location-error", "Please enter the location."],
+      ];
+      checks.forEach(([inputId, errorId, message]) => {
+        const input = document.getElementById(inputId);
+        if (!input.value.trim()) {
+          input.classList.add("is-invalid");
+          document.getElementById(errorId).textContent = message;
+          valid = false;
+        }
+      });
+
+      const capacity = document.getElementById("v-capacity");
+      if (!Number(capacity.value) || Number(capacity.value) < 1) {
+        capacity.classList.add("is-invalid");
+        document.getElementById("v-capacity-error").textContent = "Please enter the capacity (at least 1).";
+        valid = false;
+      }
+
+      const price = document.getElementById("v-price");
+      if (price.value === "" || Number(price.value) < 0) {
+        price.classList.add("is-invalid");
+        document.getElementById("v-price-error").textContent = "Please enter the rent (0 or more).";
+        valid = false;
+      }
+
+      if (!selectedFacilities().length) {
+        document.getElementById("fac-error").classList.remove("d-none");
+        valid = false;
+      }
+      return valid;
+    }
+
+    async function saveVenue(event) {
+      event.preventDefault();
+      if (!validateForm()) return;
+
+      const body = {
+        venue_name: document.getElementById("v-name").value.trim(),
+        location: document.getElementById("v-location").value.trim(),
+        capacity: Number(document.getElementById("v-capacity").value),
+        rental_price: Number(document.getElementById("v-price").value),
+        facilities: selectedFacilities().join(", "),
+        description: document.getElementById("v-description").value.trim(),
+      };
+
+      const save = document.getElementById("venue-save");
+      save.disabled = true;
+      try {
+        if (editingId) {
+          await api(`/api/venues/${editingId}`, { method: "PUT", body: body });
+          venueModal.hide();
+          loadVenues();
+        } else {
+          const created = await api("/api/venues", { method: "POST", body: body });
+          // Stay in the form so photos can be added straight away
+          editingId = created.venue_id;
+          document.getElementById("venue-title").textContent = "Edit venue";
+          setPhotoSection(true);
+          photos[editingId] = [];
+          renderPhotoGrid(editingId);
+          await loadVenues();
+          const el = document.getElementById("page-alert");
+          el.className = "alert alert-success";
+          el.textContent = "Venue saved. You can now add photos in the Photos section.";
+        }
+      } catch (err) {
+        const box = document.getElementById("venue-alert");
+        box.className = "alert alert-danger";
+        box.textContent = err.message;
+      } finally {
+        save.disabled = false;
+      }
+    }
+
+    // ---------- Photos ----------
+    function renderPhotoGrid(id) {
+      const list = photos[id] || [];
+      document.getElementById("photo-grid").innerHTML = list.length
+        ? list.map((p) => `
+            <div class="position-relative">
+              <img src="${API_BASE_URL}${p.url}" class="photo-tile" alt="">
+              <button type="button" class="btn btn-light btn-sm photo-remove" data-remove-photo="${p.image_id}" aria-label="Remove photo">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>`).join("")
+        : `<span class="small text-muted">No photos yet.</span>`;
+    }
+
+    async function refreshPhotos(id) {
+      photos[id] = await api(`/api/venues/${id}/images`).catch(() => []);
+      renderPhotoGrid(id);
+      renderTable();
+    }
+
+    async function uploadPhoto(venueId, file) {
+      const body = new FormData();
+      body.append("photo", file);
+      const response = await fetch(`${API_BASE_URL}/api/venues/${venueId}/images`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${getToken()}` },
+        body: body,
+      });
+      let data = {};
+      try {
+        data = await response.json();
+      } catch (e) {
+        // The server replied without JSON, which usually means a server error
+      }
+      if (!response.ok) {
+        throw new Error(data.error ||
+          `Photo upload failed (server error ${response.status}). Check that the venue_images table exists and that the backend was restarted after adding uploads.py.`);
+      }
+    }
+
+    async function uploadSelected() {
+      const input = document.getElementById("photo-input");
+      const alertBox = document.getElementById("photo-alert");
+      alertBox.className = "alert alert-danger d-none mt-2";
+      if (!editingId) return;
+
+      const files = [...input.files];
+      if (!files.length) {
+        alertBox.textContent = "Choose one or more photos first.";
+        alertBox.className = "alert alert-danger mt-2";
+        return;
+      }
+
+      const button = document.getElementById("upload-btn");
+      button.disabled = true;
+      try {
+        for (const file of files) {
+          await uploadPhoto(editingId, file);
+        }
+        input.value = "";
+        await refreshPhotos(editingId);
+        const el = document.getElementById("page-alert");
+        el.className = "alert alert-success";
+        el.textContent = "Photo uploaded.";
+      } catch (err) {
+        alertBox.textContent = err.message;
+        alertBox.className = "alert alert-danger mt-2";
+        await refreshPhotos(editingId);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function removePhoto(imageId) {
+      if (!confirm("Remove this photo?")) return;
+      try {
+        await api(`/api/venue-images/${imageId}`, { method: "DELETE" });
+        await refreshPhotos(editingId);
+      } catch (err) {
+        const alertBox = document.getElementById("photo-alert");
+        alertBox.textContent = err.message;
+        alertBox.className = "alert alert-danger mt-2";
+      }
+    }
+
+    async function deleteVenue(id) {
+      const v = venues.find((x) => x.venue_id === id);
+      if (!v) return;
+      if (!confirm(`Delete "${v.venue_name}"? Its photos and reservation requests will be removed too.`)) return;
+      try {
+        await api(`/api/venues/${id}`, { method: "DELETE" });
+        loadVenues();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+  </script>
+</body>
+</html>

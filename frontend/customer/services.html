@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Find Services | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+        <div class="mb-4">
+          <h1 class="h3 mb-1">Find Services</h1>
+          <p class="text-muted mb-0">Browse catering, photography and decoration packages from approved organizations.</p>
+        </div>
+
+        <div class="panel mb-4" id="rec-panel">
+          <div class="panel-head"><h2><i class="fa-solid fa-wand-magic-sparkles me-2"></i>Recommended for your event</h2></div>
+          <p class="small text-muted mb-3">Suggestions based on your event's type, location, requirements and budget. You choose who to book.</p>
+          <div class="row g-2 align-items-end mb-3">
+            <div class="col-12 col-md-8"><select id="rec-event" class="form-select"></select></div>
+            <div class="col-12 col-md-4"><button class="btn btn-occ w-100" id="rec-btn">Get suggestions</button></div>
+          </div>
+          <div id="rec-list" class="row g-3"></div>
+          <div id="rec-note" class="small text-muted mt-3"></div>
+        </div>
+
+        <div class="panel mb-4">
+          <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-3">
+              <label class="form-label fw-medium" for="f-category">Category</label>
+              <select id="f-category" class="form-select">
+                <option value="">All categories</option>
+                <option value="catering">Catering</option>
+                <option value="photography">Photography</option>
+                <option value="decoration">Decoration</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label fw-medium" for="f-location">Location</label>
+              <input id="f-location" class="form-control" placeholder="e.g. Kochi">
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label fw-medium" for="f-budget">Max price (₹)</label>
+              <input type="number" min="0" id="f-budget" class="form-control" placeholder="Any">
+            </div>
+            <div class="col-12 col-md-3">
+              <button class="btn btn-occ w-100" id="search-btn"><i class="fa-solid fa-magnifying-glass me-1"></i>Search</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="list" class="row g-3"></div>
+        <div id="empty" class="empty-text d-none">No packages match your search. Try different filters.</div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Booking modal -->
+  <div class="modal fade" id="book-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="book-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-4" id="book-title">Request booking</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="book-alert" class="alert alert-danger d-none"></div>
+            <div class="mb-3">
+              <label class="form-label fw-medium" for="b-event">For which event?</label>
+              <select id="b-event" class="form-select" required></select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-medium" for="b-message">Message to the organization</label>
+              <textarea id="b-message" rows="3" class="form-control" placeholder="e.g. Please confirm availability for our date"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-occ-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-occ" id="book-submit">Send request</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+      </main>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const user = requireCustomer();
+    let packages = [];
+    let events = [];
+    let chosen = null;
+    const bookModal = new bootstrap.Modal(document.getElementById("book-modal"));
+
+    if (user) {
+      renderLayout("services.html", user);
+      loadEvents();
+      loadRecEvents();
+      search();
+    }
+
+    document.getElementById("search-btn").addEventListener("click", search);
+    document.getElementById("rec-btn").addEventListener("click", loadRecommendations);
+    document.getElementById("rec-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-book]");
+      if (btn) openBook(Number(btn.dataset.book));
+    });
+    document.getElementById("list").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-book]");
+      if (btn) openBook(Number(btn.dataset.book));
+    });
+    document.getElementById("book-form").addEventListener("submit", sendBooking);
+
+    function showSuccess(message) {
+      const el = document.getElementById("page-alert");
+      el.className = "alert alert-success";
+      el.textContent = message;
+    }
+
+    async function loadEvents() {
+      try {
+        const all = await api("/api/events");
+        events = all.filter((e) => e.status === "planning" || e.status === "confirmed");
+        document.getElementById("b-event").innerHTML = events.length
+          ? events.map((e) => `<option value="${e.event_id}">${esc(e.event_name)} (${formatDate(e.event_date)})</option>`).join("")
+          : `<option value="">No active events. Create one first.</option>`;
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    async function search() {
+      hidePageError();
+      const params = new URLSearchParams();
+      const category = document.getElementById("f-category").value;
+      const location = document.getElementById("f-location").value.trim();
+      const maxBudget = document.getElementById("f-budget").value;
+      if (category) params.set("category", category);
+      if (location) params.set("location", location);
+      if (maxBudget) params.set("max_budget", maxBudget);
+      const query = params.toString() ? "?" + params.toString() : "";
+
+      document.getElementById("list").innerHTML = `<div class="col-12 empty-text">Searching...</div>`;
+      try {
+        packages = await api("/api/services" + query);
+        renderPackages();
+      } catch (err) {
+        document.getElementById("list").innerHTML = "";
+        showPageError(err.message);
+      }
+    }
+
+    function renderPackages() {
+      document.getElementById("empty").classList.toggle("d-none", packages.length > 0);
+      document.getElementById("list").innerHTML = packages.map((p) => `
+        <div class="col-12 col-md-6 col-xl-4">
+          <div class="event-card">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <span class="pill">${esc(labelize(p.service_category))}</span>
+              <strong>${money(p.price)}</strong>
+            </div>
+            <h3>${esc(p.package_name)}</h3>
+            <div class="meta"><i class="fa-solid fa-store me-2"></i>${esc(p.business_name)}</div>
+            <div class="meta"><i class="fa-solid fa-location-dot me-2"></i>${esc(p.location || "Location not set")}</div>
+            ${p.business_phone ? `<div class="meta"><i class="fa-solid fa-phone me-2"></i>${esc(p.business_phone)}</div>` : ""}
+            ${p.business_services ? `<div class="meta"><i class="fa-solid fa-check me-2"></i>Offers: ${esc(p.business_services.split(",").map((s) => labelize(s.trim())).join(", "))}</div>` : ""}
+            ${p.business_description ? `<p class="small mt-2 mb-1"><strong>About the business:</strong> ${esc(p.business_description)}</p>` : ""}
+            <p class="small mt-2 mb-0"><strong>Package:</strong> ${esc(p.description || "")}</p>
+            <div class="actions">
+              <button class="btn btn-occ btn-sm" data-book="${p.package_id}">Request booking</button>
+            </div>
+          </div>
+        </div>`).join("");
+    }
+
+    async function loadRecEvents() {
+      try {
+        const all = await api("/api/events");
+        const active = all.filter((e) => e.status === "planning" || e.status === "confirmed");
+        document.getElementById("rec-event").innerHTML = active.length
+          ? active.map((e) => `<option value="${e.event_id}">${esc(e.event_name)}</option>`).join("")
+          : `<option value="">No active events</option>`;
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    async function loadRecommendations() {
+      const eventId = document.getElementById("rec-event").value;
+      const list = document.getElementById("rec-list");
+      if (!eventId) {
+        showPageError("Create an event first to get suggestions.");
+        return;
+      }
+      hidePageError();
+      list.innerHTML = `<div class="col-12 empty-text">Finding matches...</div>`;
+      try {
+        const data = await api(`/api/services/recommend?event_id=${eventId}`);
+        // Add the suggested packages to the list so "Request booking" works for them
+        data.results.forEach((r) => {
+          if (!packages.find((p) => p.package_id === r.package_id)) packages.push(r);
+        });
+        document.getElementById("rec-note").textContent = data.note;
+        if (!data.results.length) {
+          list.innerHTML = `<div class="col-12 empty-text">No strong matches yet. Browse all packages below.</div>`;
+          return;
+        }
+        list.innerHTML = data.results.map(recCard).join("");
+      } catch (err) {
+        list.innerHTML = "";
+        showPageError(err.message);
+      }
+    }
+
+    function recCard(r) {
+      const reasons = r.reasons.length
+        ? r.reasons.map((x) => `<li>${esc(x)}</li>`).join("")
+        : `<li>No specific matches</li>`;
+      return `
+        <div class="col-12 col-md-6">
+          <div class="event-card">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <span class="pill">${Number(r.match_score)}% match</span>
+              <strong>${money(r.price)}</strong>
+            </div>
+            <h3>${esc(r.package_name)}</h3>
+            <div class="meta"><i class="fa-solid fa-store me-2"></i>${esc(r.business_name)}</div>
+            <div class="meta"><i class="fa-solid fa-location-dot me-2"></i>${esc(r.location || "Location not set")}</div>
+            <ul class="small mt-2 mb-0">${reasons}</ul>
+            <div class="actions">
+              <button class="btn btn-occ btn-sm" data-book="${r.package_id}">Request booking</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function openBook(packageId) {
+      chosen = packages.find((p) => p.package_id === packageId);
+      if (!chosen) return;
+      document.getElementById("book-title").textContent = `Book: ${chosen.package_name}`;
+      document.getElementById("book-alert").className = "alert alert-danger d-none";
+      document.getElementById("b-message").value = "";
+      document.getElementById("book-submit").disabled = events.length === 0;
+      bookModal.show();
+    }
+
+    async function sendBooking(event) {
+      event.preventDefault();
+      if (!chosen) return;
+      const eventId = document.getElementById("b-event").value;
+      const alertBox = document.getElementById("book-alert");
+      if (!eventId) {
+        alertBox.className = "alert alert-danger";
+        alertBox.textContent = "Please choose an event. Create one first if you have none.";
+        return;
+      }
+
+      const submit = document.getElementById("book-submit");
+      submit.disabled = true;
+      try {
+        await api("/api/bookings", {
+          method: "POST",
+          body: {
+            event_id: Number(eventId),
+            package_id: chosen.package_id,
+            message: document.getElementById("b-message").value.trim(),
+          },
+        });
+        bookModal.hide();
+        showSuccess("Booking request sent. The organization will respond soon. Track it on My Bookings.");
+      } catch (err) {
+        alertBox.className = "alert alert-danger";
+        alertBox.textContent = err.message;
+      } finally {
+        submit.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Activity | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="../customer/app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+          <div>
+            <h1 class="h3 mb-1">Platform activity</h1>
+            <p class="text-muted mb-0">The latest registrations, requests, quotations, complaints, reviews and admin decisions, newest first.</p>
+          </div>
+          <div class="d-flex gap-2">
+            <select id="f-type" class="form-select" style="max-width:220px">
+              <option value="">All activity</option>
+              <option value="registration">Registrations</option>
+              <option value="event">Events</option>
+              <option value="booking">Service requests</option>
+              <option value="quotation">Quotations</option>
+              <option value="reservation">Venue requests</option>
+              <option value="complaint">Complaints</option>
+              <option value="review">Reviews</option>
+              <option value="decision">Admin decisions</option>
+            </select>
+            <button class="btn btn-occ-light" id="refresh"><i class="fa-solid fa-rotate me-1"></i>Refresh</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead><tr><th>When</th><th>Type</th><th>What happened</th></tr></thead>
+              <tbody id="activity-rows"></tbody>
+            </table>
+          </div>
+          <div id="activity-empty" class="empty-text d-none">No activity yet.</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../customer/app.js"></script>
+  <script src="admin.js"></script>
+  <script>
+    const TYPE_LABELS = {
+      registration: "Registration", event: "Event", booking: "Service request",
+      quotation: "Quotation", reservation: "Venue request", complaint: "Complaint",
+      review: "Review", decision: "Admin decision",
+    };
+    const TYPE_CLASS = {
+      decision: "status-cancelled", complaint: "status-cancelled",
+      quotation: "status-confirmed", reservation: "status-confirmed",
+      registration: "status-planning", booking: "status-planning",
+      event: "status-planning", review: "status-completed",
+    };
+
+    async function load() {
+      hidePageError();
+      const params = new URLSearchParams({ limit: "100" });
+      const kind = document.getElementById("f-type").value;
+      if (kind) params.set("type", kind);
+      try {
+        const rows = await api("/api/admin/activity?" + params.toString());
+        document.getElementById("activity-empty").classList.toggle("d-none", rows.length > 0);
+        document.getElementById("activity-rows").innerHTML = rows.map((r) => `
+          <tr>
+            <td class="small text-nowrap">${esc(String(r.happened_at).slice(0, 16))}</td>
+            <td><span class="status-badge ${TYPE_CLASS[r.type] || "status-planning"}">${esc(TYPE_LABELS[r.type] || labelize(r.type))}</span></td>
+            <td>${esc(r.description)}</td>
+          </tr>`).join("");
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    // Start-up code goes last, after every function and setting is ready
+    document.getElementById("f-type").addEventListener("change", load);
+    document.getElementById("refresh").addEventListener("click", load);
+
+    const user = requireAdmin();
+    if (user) {
+      renderAdminLayout("activity.html", user);
+      load();
+    }
+  </script>
+</body>
+</html>

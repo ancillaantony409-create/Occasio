@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+  <style>
+    .avatar-large { width:96px; height:96px; border-radius:50%; background:#5A333D; color:#fff;
+      display:flex; align-items:center; justify-content:center; font-size:1.6rem; font-weight:500; overflow:hidden; flex-shrink:0; }
+    .avatar-large img { width:100%; height:100%; object-fit:cover; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+
+        <div class="mb-4">
+          <h1 class="h3 mb-1">My Profile</h1>
+          <p class="text-muted mb-0">Your photo, location and account details.</p>
+        </div>
+
+        <div class="panel mb-3">
+          <div class="panel-head"><h2>Profile photo</h2></div>
+          <div class="d-flex align-items-center gap-3 flex-wrap">
+            <div class="avatar-large" id="photo-preview"></div>
+            <div>
+              <input type="file" id="photo-input" accept="image/jpeg,image/png" class="d-none">
+              <div class="d-flex gap-2 flex-wrap">
+                <button class="btn btn-occ btn-sm" id="photo-upload" type="button"><i class="fa-solid fa-camera me-1"></i>Upload photo</button>
+                <button class="btn btn-occ-light btn-sm d-none" id="photo-remove" type="button">Remove</button>
+              </div>
+              <div class="form-text">JPG or PNG, up to 2 MB.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-12 col-lg-6">
+            <div class="panel">
+              <div class="panel-head"><h2>Your details</h2></div>
+              <form id="details-form" novalidate>
+                <div id="details-alert" class="alert alert-danger d-none"></div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="p-name">Full name <span class="text-danger">*</span></label>
+                  <input id="p-name" class="form-control">
+                  <div class="invalid-feedback" id="p-name-error"></div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="p-email">Email</label>
+                  <input id="p-email" class="form-control" disabled>
+                  <div class="form-text">Your email is used to sign in, so it can't be changed here.</div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="p-phone">Phone</label>
+                  <input id="p-phone" class="form-control" placeholder="Mobile number">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="p-location">Location</label>
+                  <input id="p-location" class="form-control" maxlength="150" placeholder="e.g. Kochi, Kerala">
+                  <div class="form-text">Your city or area. Used to suggest nearby venues and services.</div>
+                </div>
+                <button type="submit" class="btn btn-occ w-100" id="details-save">Save details</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-6">
+            <div class="panel">
+              <div class="panel-head"><h2>Change password</h2></div>
+              <form id="password-form" novalidate>
+                <div id="password-alert" class="alert alert-danger d-none"></div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="c-current">Current password <span class="text-danger">*</span></label>
+                  <input type="password" id="c-current" class="form-control" autocomplete="current-password">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="c-new">New password <span class="text-danger">*</span></label>
+                  <input type="password" id="c-new" class="form-control" autocomplete="new-password" placeholder="At least 6 characters">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="c-confirm">Confirm new password <span class="text-danger">*</span></label>
+                  <input type="password" id="c-confirm" class="form-control" autocomplete="new-password">
+                </div>
+                <button type="submit" class="btn btn-occ w-100" id="password-save">Change password</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+    let currentPhoto = null;
+
+    // Keeps the saved session in step with the profile, in whichever storage holds it
+    function saveSession(fields) {
+      ["localStorage", "sessionStorage"].forEach((where) => {
+        const store = window[where];
+        const raw = store.getItem("occasio_user");
+        if (raw) store.setItem("occasio_user", JSON.stringify({ ...JSON.parse(raw), ...fields }));
+      });
+    }
+
+    function renderPhoto(photo) {
+      const box = document.getElementById("photo-preview");
+      if (photo) {
+        box.innerHTML = `<img src="${API_BASE_URL}/uploads/${esc(photo)}" alt="Your profile photo">`;
+      } else {
+        const name = document.getElementById("p-name").value.trim();
+        const initials = name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+        box.textContent = initials || "?";
+      }
+      document.getElementById("photo-remove").classList.toggle("d-none", !photo);
+    }
+
+    function showFail(message) {
+      const el = document.getElementById("page-alert");
+      el.className = "alert alert-danger";
+      el.textContent = message;
+    }
+
+    function showOk(message) {
+      const el = document.getElementById("page-alert");
+      el.className = "alert alert-success";
+      el.textContent = message;
+    }
+
+    async function loadProfile() {
+      try {
+        const p = await api("/api/profile/me");
+        document.getElementById("p-name").value = p.full_name || "";
+        document.getElementById("p-email").value = p.email || "";
+        document.getElementById("p-phone").value = p.phone || "";
+        document.getElementById("p-location").value = p.location || "";
+        currentPhoto = p.profile_photo;
+        renderPhoto(currentPhoto);
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    async function uploadPhoto(file) {
+      if (!file) return;
+      const ext = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "";
+      if (!["jpg", "jpeg", "png"].includes(ext)) return showFail("Only JPG or PNG photos are allowed.");
+      if (file.size > MAX_PHOTO_BYTES) return showFail("The photo must be 2 MB or smaller.");
+
+      const button = document.getElementById("photo-upload");
+      button.disabled = true;
+      try {
+        const body = new FormData();
+        body.append("photo", file);
+        const response = await fetch(API_BASE_URL + "/api/profile/photo", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${getToken()}` },
+          body: body,
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Upload failed. Please try again.");
+
+        currentPhoto = data.profile_photo;
+        saveSession({ profile_photo: currentPhoto });
+        renderPhoto(currentPhoto);
+        renderLayout("profile.html", getUser());
+        showOk("Your photo has been updated.");
+      } catch (err) {
+        showFail(err.message);
+      } finally {
+        button.disabled = false;
+        document.getElementById("photo-input").value = "";
+      }
+    }
+
+    async function removePhoto() {
+      hidePageError();
+      try {
+        await api("/api/profile/photo", { method: "DELETE" });
+        currentPhoto = null;
+        saveSession({ profile_photo: null });
+        renderPhoto(null);
+        renderLayout("profile.html", getUser());
+        showOk("Your photo has been removed.");
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    async function saveDetails(event) {
+      event.preventDefault();
+      const name = document.getElementById("p-name");
+      const alertBox = document.getElementById("details-alert");
+      name.classList.remove("is-invalid");
+      alertBox.className = "alert alert-danger d-none";
+      if (!name.value.trim()) {
+        name.classList.add("is-invalid");
+        document.getElementById("p-name-error").textContent = "Please enter your name.";
+        return;
+      }
+      const button = document.getElementById("details-save");
+      button.disabled = true;
+      try {
+        const data = await api("/api/profile/me", {
+          method: "PUT",
+          body: {
+            full_name: name.value.trim(),
+            phone: document.getElementById("p-phone").value.trim(),
+            location: document.getElementById("p-location").value.trim(),
+          },
+        });
+        saveSession({ full_name: data.full_name, phone: data.phone, location: data.location });
+        renderLayout("profile.html", getUser());
+        showOk("Your details have been saved.");
+      } catch (err) {
+        alertBox.textContent = err.message;
+        alertBox.className = "alert alert-danger";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function changePassword(event) {
+      event.preventDefault();
+      const alertBox = document.getElementById("password-alert");
+      const current = document.getElementById("c-current").value;
+      const next = document.getElementById("c-new").value;
+      const confirm = document.getElementById("c-confirm").value;
+      alertBox.className = "alert alert-danger d-none";
+
+      if (!current || !next) {
+        alertBox.textContent = "Please fill in your current and new password.";
+        alertBox.className = "alert alert-danger";
+        return;
+      }
+      if (next.length < 6) {
+        alertBox.textContent = "The new password must be at least 6 characters.";
+        alertBox.className = "alert alert-danger";
+        return;
+      }
+      if (next !== confirm) {
+        alertBox.textContent = "The new passwords don't match.";
+        alertBox.className = "alert alert-danger";
+        return;
+      }
+
+      const button = document.getElementById("password-save");
+      button.disabled = true;
+      try {
+        await api("/api/profile/password", {
+          method: "PUT",
+          body: { current_password: current, new_password: next },
+        });
+        document.getElementById("password-form").reset();
+        showOk("Your password has been changed.");
+      } catch (err) {
+        alertBox.textContent = err.message;
+        alertBox.className = "alert alert-danger";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    // Start-up code goes last, after every function and setting is ready
+    document.getElementById("photo-upload").addEventListener("click", () => document.getElementById("photo-input").click());
+    document.getElementById("photo-input").addEventListener("change", (e) => uploadPhoto(e.target.files[0]));
+    document.getElementById("photo-remove").addEventListener("click", removePhoto);
+    document.getElementById("p-name").addEventListener("input", () => { if (!currentPhoto) renderPhoto(null); });
+    document.getElementById("details-form").addEventListener("submit", saveDetails);
+    document.getElementById("password-form").addEventListener("submit", changePassword);
+
+    const user = requireCustomer();
+    if (user) {
+      renderLayout("profile.html", user);
+      loadProfile();
+    }
+  </script>
+</body>
+</html>

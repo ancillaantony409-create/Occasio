@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booking Requests | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="../customer/app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+          <div>
+            <h1 class="h3 mb-1">Booking Requests</h1>
+            <p class="text-muted mb-0">Reply to requests, then send a quotation once you accept one.</p>
+          </div>
+          <select id="f-status" class="form-select" style="max-width:240px">
+            <option value="">All requests</option>
+            <option value="pending">New requests</option>
+            <option value="clarification_requested">Clarification sent</option>
+            <option value="accepted">Accepted</option>
+            <option value="quoted">Quote sent</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="rejected">Declined</option>
+          </select>
+        </div>
+
+        <div id="request-list" class="row g-3"></div>
+        <div id="request-empty" class="empty-text d-none">No booking requests here.</div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Reply modal (accept, decline, ask for clarification) -->
+  <div class="modal fade" id="reply-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="reply-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-4" id="reply-title">Reply</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="reply-alert" class="alert alert-danger d-none"></div>
+            <label class="form-label fw-medium" for="reply-text">Message to the customer</label>
+            <textarea id="reply-text" rows="4" class="form-control" placeholder="e.g. We are available on that date"></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-occ-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-occ" id="reply-submit">Send reply</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quotation modal -->
+  <div class="modal fade" id="quote-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <form id="quote-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-4">Send quotation</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="quote-alert" class="alert alert-danger d-none"></div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-medium" for="q-total">Total amount (₹)</label>
+                <input type="number" min="1" step="0.01" id="q-total" class="form-control">
+                <div class="invalid-feedback" id="q-total-error"></div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-medium" for="q-valid">Valid until</label>
+                <input type="date" id="q-valid" class="form-control">
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-medium" for="q-breakdown">Cost breakdown</label>
+                <textarea id="q-breakdown" rows="2" class="form-control" placeholder="e.g. Food 70000, service 15000"></textarea>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-medium" for="q-terms">Terms and conditions</label>
+                <textarea id="q-terms" rows="2" class="form-control" placeholder="e.g. 50% advance, balance on event day"></textarea>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-medium" for="q-notes">Additional notes</label>
+                <textarea id="q-notes" rows="2" class="form-control"></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-occ-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-occ" id="quote-submit">Send quotation</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- View quotation modal -->
+  <div class="modal fade" id="view-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-4">Quotation</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="view-body"></div>
+      </div>
+    </div>
+  </div>
+
+      </main>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../customer/app.js"></script>
+  <script src="org.js"></script>
+  <script>
+    const user = requireOrganization();
+    let requests = [];
+    const replyModal = new bootstrap.Modal(document.getElementById("reply-modal"));
+    const quoteModal = new bootstrap.Modal(document.getElementById("quote-modal"));
+    const viewModal = new bootstrap.Modal(document.getElementById("view-modal"));
+    let replyTarget = null;
+    let quoteTarget = null;
+
+    if (user) {
+      renderOrgLayout("bookings.html", user);
+      loadRequests();
+    }
+
+    document.getElementById("f-status").addEventListener("change", render);
+    document.getElementById("request-list").addEventListener("click", (e) => {
+      const reply = e.target.closest("[data-reply]");
+      const quote = e.target.closest("[data-quote]");
+      const view = e.target.closest("[data-view]");
+      if (reply) openReply(Number(reply.dataset.reply), reply.dataset.status);
+      if (quote) openQuote(Number(quote.dataset.quote));
+      if (view) openView(Number(view.dataset.view));
+    });
+    document.getElementById("reply-form").addEventListener("submit", sendReply);
+    document.getElementById("quote-form").addEventListener("submit", sendQuote);
+
+    async function loadRequests() {
+      hidePageError();
+      try {
+        requests = await api("/api/bookings");
+        render();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    function render() {
+      const filter = document.getElementById("f-status").value;
+      const list = requests
+        .filter((r) => !filter || r.status === filter)
+        .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+
+      document.getElementById("request-empty").classList.toggle("d-none", list.length > 0);
+      document.getElementById("request-list").innerHTML = list.map(card).join("");
+    }
+
+    function card(r) {
+      let actions = "";
+      if (r.status === "pending" || r.status === "clarification_requested") {
+        actions = `
+          <button class="btn btn-occ btn-sm" data-reply="${r.request_id}" data-status="accepted">Accept</button>
+          <button class="btn btn-occ-light btn-sm" data-reply="${r.request_id}" data-status="clarification_requested">Ask for details</button>
+          <button class="btn btn-outline-danger btn-sm" data-reply="${r.request_id}" data-status="rejected">Decline</button>`;
+      } else if (r.status === "accepted") {
+        actions = `<button class="btn btn-occ btn-sm" data-quote="${r.request_id}"><i class="fa-solid fa-file-invoice me-1"></i>Send quotation</button>`;
+      } else if (r.status === "quoted" || r.status === "confirmed") {
+        actions = `<button class="btn btn-occ-light btn-sm" data-view="${r.request_id}">View quotation</button>`;
+      }
+
+      return `
+        <div class="col-12 col-lg-6">
+          <div class="event-card">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <h3 class="h6 mb-0">${esc(r.event_name)}</h3>
+              ${requestBadge(r.status)}
+            </div>
+            <div class="meta"><i class="fa-solid fa-box-open me-2"></i>${esc(r.package_name)}</div>
+            <div class="meta"><i class="fa-regular fa-calendar me-2"></i>${r.event_date ? formatDate(r.event_date) : "Date not set"} · ${Number(r.guest_count || 0)} guests</div>
+            ${r.customer_message ? `<p class="small mt-2 mb-1"><strong>Customer:</strong> ${esc(r.customer_message)}</p>` : ""}
+            ${r.organization_response ? `<p class="small mb-1"><strong>Your reply:</strong> ${esc(r.organization_response)}</p>` : ""}
+            <div class="actions flex-wrap">${actions}</div>
+          </div>
+        </div>`;
+    }
+
+    function openReply(id, status) {
+      replyTarget = { id, status };
+      const titles = {
+        accepted: "Accept request",
+        rejected: "Decline request",
+        clarification_requested: "Ask for details",
+      };
+      document.getElementById("reply-title").textContent = titles[status];
+      document.getElementById("reply-text").value = "";
+      document.getElementById("reply-alert").className = "alert alert-danger d-none";
+      replyModal.show();
+    }
+
+    async function sendReply(event) {
+      event.preventDefault();
+      if (!replyTarget) return;
+      const submit = document.getElementById("reply-submit");
+      submit.disabled = true;
+      try {
+        await api(`/api/bookings/${replyTarget.id}/respond`, {
+          method: "PUT",
+          body: {
+            status: replyTarget.status,
+            response: document.getElementById("reply-text").value.trim(),
+          },
+        });
+        replyModal.hide();
+        loadRequests();
+      } catch (err) {
+        const box = document.getElementById("reply-alert");
+        box.className = "alert alert-danger";
+        box.textContent = err.message;
+      } finally {
+        submit.disabled = false;
+      }
+    }
+
+    function openQuote(id) {
+      quoteTarget = id;
+      document.getElementById("quote-form").reset();
+      document.getElementById("q-total").classList.remove("is-invalid");
+      document.getElementById("quote-alert").className = "alert alert-danger d-none";
+      quoteModal.show();
+    }
+
+    async function sendQuote(event) {
+      event.preventDefault();
+      const total = document.getElementById("q-total");
+      total.classList.remove("is-invalid");
+      if (!Number(total.value) || Number(total.value) <= 0) {
+        total.classList.add("is-invalid");
+        document.getElementById("q-total-error").textContent = "Please enter a total greater than zero.";
+        return;
+      }
+
+      const submit = document.getElementById("quote-submit");
+      submit.disabled = true;
+      try {
+        await api(`/api/bookings/${quoteTarget}/quotation`, {
+          method: "POST",
+          body: {
+            total_amount: Number(total.value),
+            cost_breakdown: document.getElementById("q-breakdown").value.trim(),
+            terms_conditions: document.getElementById("q-terms").value.trim(),
+            additional_notes: document.getElementById("q-notes").value.trim(),
+            valid_until: document.getElementById("q-valid").value || null,
+          },
+        });
+        quoteModal.hide();
+        const el = document.getElementById("page-alert");
+        el.className = "alert alert-success";
+        el.textContent = "Quotation sent. The customer can now accept or reject it.";
+        loadRequests();
+      } catch (err) {
+        const box = document.getElementById("quote-alert");
+        box.className = "alert alert-danger";
+        box.textContent = err.message;
+      } finally {
+        submit.disabled = false;
+      }
+    }
+
+    async function openView(id) {
+      const body = document.getElementById("view-body");
+      body.innerHTML = `<div class="empty-text">Loading quotation...</div>`;
+      viewModal.show();
+      try {
+        const q = await api(`/api/bookings/${id}/quotation`);
+        const replies = {
+          sent: "Waiting for the customer",
+          accepted: "Accepted by the customer",
+          rejected: "Rejected by the customer",
+        };
+        body.innerHTML = `
+          <div class="mb-3"><div class="text-muted small">Total amount</div>
+            <div class="h3 mb-0">${money(q.total_amount)}</div></div>
+          <p class="mb-2"><strong>Cost breakdown:</strong><br>${esc(q.cost_breakdown || "Not provided")}</p>
+          <p class="mb-2"><strong>Terms and conditions:</strong><br>${esc(q.terms_conditions || "Not provided")}</p>
+          <p class="mb-2"><strong>Additional notes:</strong><br>${esc(q.additional_notes || "None")}</p>
+          <p class="mb-2 small text-muted">Valid until: ${q.valid_until ? formatDate(q.valid_until) : "No expiry date"}</p>
+          <p class="mb-0"><span class="status-badge status-planning">${esc(replies[q.status] || q.status)}</span></p>`;
+      } catch (err) {
+        body.innerHTML = `<div class="alert alert-danger mb-0">${esc(err.message)}</div>`;
+      }
+    }
+  </script>
+</body>
+</html>

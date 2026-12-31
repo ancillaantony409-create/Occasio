@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Bookings | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+        <div class="mb-4">
+          <h1 class="h3 mb-1">My Bookings</h1>
+          <p class="text-muted mb-0">Track service requests, quotes and venue reservations.</p>
+        </div>
+
+        <h2 class="h5 mb-3">Service bookings</h2>
+        <div id="service-list" class="row g-3 mb-5"></div>
+
+        <div id="suggest-panel" class="mb-4 d-none">
+          <h2 class="h5 mb-3">Venues suggested another date</h2>
+          <div id="suggest-list" class="row g-3"></div>
+        </div>
+
+        <h2 class="h5 mb-3">Venue reservations</h2>
+        <div class="panel mb-4">
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead>
+                <tr><th>Venue</th><th>Event</th><th>Date</th><th>Status</th><th>Note</th></tr>
+              </thead>
+              <tbody id="reservation-rows"></tbody>
+            </table>
+          </div>
+          <div id="reservation-empty" class="empty-text d-none">No venue reservations yet.</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Quote modal -->
+  <div class="modal fade" id="quote-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-4">Quotation</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="quote-body"></div>
+        <div class="modal-footer" id="quote-actions"></div>
+      </div>
+    </div>
+  </div>
+
+      </main>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const user = requireCustomer();
+    const quoteModal = new bootstrap.Modal(document.getElementById("quote-modal"));
+    let bookings = [];
+
+    if (user) {
+      renderLayout("bookings.html", user);
+      load();
+    }
+
+    const STATUS_TEXT = {
+      pending: "Awaiting response",
+      clarification_requested: "Clarification needed",
+      accepted: "Accepted",
+      quoted: "Quote received",
+      confirmed: "Confirmed",
+      rejected: "Declined",
+      sent: "Waiting for you",
+      cancelled: "Cancelled",
+    };
+
+    function badgeClass(status) {
+      if (status === "confirmed" || status === "accepted") return "status-confirmed";
+      if (status === "rejected" || status === "cancelled") return "status-cancelled";
+      if (status === "quoted") return "status-completed";
+      return "status-planning";
+    }
+
+    function statusBadge(status) {
+      return `<span class="status-badge ${badgeClass(status)}">${esc(STATUS_TEXT[status] || labelize(status))}</span>`;
+    }
+
+    async function load() {
+      hidePageError();
+      try {
+        const [serviceBookings, reservations] = await Promise.all([
+          api("/api/bookings"),
+          api("/api/reservations"),
+        ]);
+        bookings = serviceBookings;
+        renderServices();
+        renderReservations(reservations);
+        loadSuggestions();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    function renderServices() {
+      const box = document.getElementById("service-list");
+      if (!bookings.length) {
+        box.innerHTML = `<div class="col-12 empty-text">No service bookings yet. <a href="services.html">Find a service</a>.</div>`;
+        return;
+      }
+      box.innerHTML = bookings.map((b) => `
+        <div class="col-12 col-lg-6">
+          <div class="event-card">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <h3 class="h6 mb-0">${esc(b.package_name)}</h3>
+              ${statusBadge(b.status)}
+            </div>
+            <div class="meta"><i class="fa-solid fa-store me-2"></i>${esc(b.business_name)}</div>
+            <div class="meta"><i class="fa-regular fa-calendar me-2"></i>For: ${esc(b.event_name)}</div>
+            ${b.customer_message ? `<p class="small mt-2 mb-1"><strong>Your message:</strong> ${esc(b.customer_message)}</p>` : ""}
+            ${b.organization_response ? `<p class="small mb-1"><strong>Response:</strong> ${esc(b.organization_response)}</p>` : ""}
+            <div class="actions">
+              ${(b.status === "accepted" || b.status === "confirmed") ? `<a class="btn btn-occ-light btn-sm" href="reviews.html"><i class="fa-regular fa-star me-1"></i>Leave a review</a>` : ""}
+              ${b.status === "quoted" ? `<button class="btn btn-occ btn-sm" data-quote="${b.request_id}">View quote</button>` : ""}
+            </div>
+          </div>
+        </div>`).join("");
+
+      box.querySelectorAll("[data-quote]").forEach((btn) =>
+        btn.addEventListener("click", () => openQuote(Number(btn.dataset.quote))));
+    }
+
+    function renderReservations(rows) {
+      const body = document.getElementById("reservation-rows");
+      document.getElementById("reservation-empty").classList.toggle("d-none", rows.length > 0);
+      body.innerHTML = rows.map((r) => `
+        <tr>
+          <td>${esc(r.venue_name)}</td>
+          <td>${esc(r.event_name)}</td>
+          <td>${formatDate(r.reservation_date)}</td>
+          <td>${statusBadge(r.status)}</td>
+          <td class="small">${esc(r.owner_response || "")}</td>
+        </tr>`).join("");
+    }
+
+    async function loadSuggestions() {
+      try {
+        const list = await api("/api/reservations/suggested");
+        document.getElementById("suggest-panel").classList.toggle("d-none", list.length === 0);
+        document.getElementById("suggest-list").innerHTML = list.map((s) => `
+          <div class="col-12 col-md-6">
+            <div class="event-card">
+              <h3 class="h6 mb-1">${esc(s.venue_name)}</h3>
+              <div class="small text-muted mb-2">${esc(s.event_name)}</div>
+              <div class="meta"><i class="fa-regular fa-calendar me-2"></i>Suggested date: ${formatDate(s.suggested_date)}</div>
+              <div class="actions">
+                <button class="btn btn-occ btn-sm" data-venue-decide="accept" data-id="${s.reservation_id}">Accept this date</button>
+                <button class="btn btn-outline-danger btn-sm" data-venue-decide="reject" data-id="${s.reservation_id}">Decline</button>
+              </div>
+            </div>
+          </div>`).join("");
+
+        document.getElementById("suggest-list").onclick = async (e) => {
+          const btn = e.target.closest("[data-venue-decide]");
+          if (!btn) return;
+          try {
+            const data = await api(`/api/reservations/${btn.dataset.id}/customer-response`, {
+              method: "PUT",
+              body: { decision: btn.dataset.venueDecide },
+            });
+            const el = document.getElementById("page-alert");
+            el.className = "alert alert-success";
+            el.textContent = data.message;
+            loadSuggestions();
+            load();
+          } catch (err) {
+            showPageError(err.message);
+          }
+        };
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    async function openQuote(requestId) {
+      const body = document.getElementById("quote-body");
+      const actions = document.getElementById("quote-actions");
+      body.innerHTML = `<div class="empty-text">Loading quotation...</div>`;
+      actions.innerHTML = "";
+      quoteModal.show();
+
+      try {
+        const q = await api(`/api/bookings/${requestId}/quotation`);
+        body.innerHTML = `
+          <div class="mb-3"><div class="text-muted small">Total amount</div>
+            <div class="h3 mb-0">${money(q.total_amount)}</div></div>
+          <p class="mb-2"><strong>Cost breakdown:</strong><br>${esc(q.cost_breakdown || "Not provided")}</p>
+          <p class="mb-2"><strong>Terms and conditions:</strong><br>${esc(q.terms_conditions || "Not provided")}</p>
+          <p class="mb-2"><strong>Additional notes:</strong><br>${esc(q.additional_notes || "None")}</p>
+          <p class="mb-0 small text-muted">Valid until: ${q.valid_until ? formatDate(q.valid_until) : "No expiry date"}</p>`;
+
+        if (q.status === "sent") {
+          actions.innerHTML = `
+            <button class="btn btn-outline-danger" data-decision="reject" data-id="${requestId}">Reject</button>
+            <button class="btn btn-occ" data-decision="accept" data-id="${requestId}">Accept and confirm</button>`;
+          actions.querySelectorAll("[data-decision]").forEach((btn) =>
+            btn.addEventListener("click", () => respondToQuote(Number(btn.dataset.id), btn.dataset.decision)));
+        } else {
+          actions.innerHTML = `<span class="small text-muted">This quotation is ${esc(STATUS_TEXT[q.status] || q.status).toLowerCase()}.</span>`;
+        }
+      } catch (err) {
+        body.innerHTML = `<div class="alert alert-danger mb-0">${esc(err.message)}</div>`;
+      }
+    }
+
+    async function respondToQuote(requestId, decision) {
+      try {
+        const data = await api(`/api/bookings/${requestId}/quotation/respond`, {
+          method: "PUT",
+          body: { decision: decision },
+        });
+        quoteModal.hide();
+        const el = document.getElementById("page-alert");
+        el.className = "alert alert-success";
+        el.textContent = data.message;
+        load();
+      } catch (err) {
+        const body = document.getElementById("quote-body");
+        body.insertAdjacentHTML("afterbegin", `<div class="alert alert-danger">${esc(err.message)}</div>`);
+      }
+    }
+  </script>
+</body>
+</html>

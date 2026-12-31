@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Account | Occasio</title>
+  <link rel="icon" href="../assets/logo.jpg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="../customer/app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="topbar"></header>
+      <main class="content">
+        <div id="page-alert" class="alert d-none" role="alert"></div>
+
+        <div class="mb-4">
+          <h1 class="h3 mb-1">My Account</h1>
+          <p class="text-muted mb-0">Keep your name and phone up to date, and change your password here.</p>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-12 col-lg-6">
+            <div class="panel">
+              <div class="panel-head"><h2>Your details</h2></div>
+              <form id="details-form" novalidate>
+                <div id="details-alert" class="alert alert-danger d-none"></div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="p-name">Full name <span class="text-danger">*</span></label>
+                  <input id="p-name" class="form-control">
+                  <div class="invalid-feedback" id="p-name-error"></div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="p-email">Email</label>
+                  <input id="p-email" class="form-control" disabled>
+                  <div class="form-text">Your email is used to sign in, so it can't be changed here.</div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="p-phone">Phone</label>
+                  <input id="p-phone" class="form-control" placeholder="Mobile number">
+                </div>
+                <button type="submit" class="btn btn-occ w-100" id="details-save">Save details</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-6">
+            <div class="panel">
+              <div class="panel-head"><h2>Change password</h2></div>
+              <form id="password-form" novalidate>
+                <div id="password-alert" class="alert alert-danger d-none"></div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="c-current">Current password <span class="text-danger">*</span></label>
+                  <input type="password" id="c-current" class="form-control" autocomplete="current-password">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="c-new">New password <span class="text-danger">*</span></label>
+                  <input type="password" id="c-new" class="form-control" autocomplete="new-password" placeholder="At least 6 characters">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-medium" for="c-confirm">Confirm new password <span class="text-danger">*</span></label>
+                  <input type="password" id="c-confirm" class="form-control" autocomplete="new-password">
+                </div>
+                <button type="submit" class="btn btn-occ w-100" id="password-save">Change password</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../customer/app.js"></script>
+  <script src="admin.js"></script>
+  <script>
+    function saveSessionUser(name, phone) {
+      ["localStorage", "sessionStorage"].forEach((where) => {
+        const store = window[where];
+        const raw = store.getItem("occasio_user");
+        if (raw) {
+          const stored = JSON.parse(raw);
+          stored.full_name = name;
+          store.setItem("occasio_user", JSON.stringify(stored));
+        }
+      });
+    }
+
+    async function loadProfile() {
+      try {
+        const p = await api("/api/profile/me");
+        document.getElementById("p-name").value = p.full_name || "";
+        document.getElementById("p-email").value = p.email || "";
+        document.getElementById("p-phone").value = p.phone || "";
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    async function saveDetails(event) {
+      event.preventDefault();
+      const name = document.getElementById("p-name");
+      const alertBox = document.getElementById("details-alert");
+      name.classList.remove("is-invalid");
+      alertBox.className = "alert alert-danger d-none";
+      if (!name.value.trim()) {
+        name.classList.add("is-invalid");
+        document.getElementById("p-name-error").textContent = "Please enter your name.";
+        return;
+      }
+      const button = document.getElementById("details-save");
+      button.disabled = true;
+      try {
+        const data = await api("/api/profile/me", {
+          method: "PUT",
+          body: { full_name: name.value.trim(), phone: document.getElementById("p-phone").value.trim() },
+        });
+        saveSessionUser(data.full_name, data.phone);
+        renderAdminLayout("account.html", getUser());
+        const el = document.getElementById("page-alert");
+        el.className = "alert alert-success";
+        el.textContent = "Your details have been saved.";
+      } catch (err) {
+        alertBox.textContent = err.message;
+        alertBox.className = "alert alert-danger";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function changePassword(event) {
+      event.preventDefault();
+      const alertBox = document.getElementById("password-alert");
+      const current = document.getElementById("c-current").value;
+      const next = document.getElementById("c-new").value;
+      const confirm = document.getElementById("c-confirm").value;
+      alertBox.className = "alert alert-danger d-none";
+
+      if (!current || !next) {
+        alertBox.textContent = "Please fill in your current and new password.";
+        alertBox.className = "alert alert-danger";
+        return;
+      }
+      if (next.length < 6) {
+        alertBox.textContent = "The new password must be at least 6 characters.";
+        alertBox.className = "alert alert-danger";
+        return;
+      }
+      if (next !== confirm) {
+        alertBox.textContent = "The new passwords don't match.";
+        alertBox.className = "alert alert-danger";
+        return;
+      }
+
+      const button = document.getElementById("password-save");
+      button.disabled = true;
+      try {
+        await api("/api/profile/password", {
+          method: "PUT",
+          body: { current_password: current, new_password: next },
+        });
+        document.getElementById("password-form").reset();
+        const el = document.getElementById("page-alert");
+        el.className = "alert alert-success";
+        el.textContent = "Your password has been changed.";
+      } catch (err) {
+        alertBox.textContent = err.message;
+        alertBox.className = "alert alert-danger";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    // Start-up code goes last, after every function and setting is ready
+    document.getElementById("details-form").addEventListener("submit", saveDetails);
+    document.getElementById("password-form").addEventListener("submit", changePassword);
+    const user = requireAdmin();
+    if (user) {
+      renderAdminLayout("account.html", user);
+      loadProfile();
+    }
+  </script>
+</body>
+</html>

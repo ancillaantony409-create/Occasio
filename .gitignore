@@ -1,3 +1,6 @@
 venv/
 __pycache__/
 .env
+backend/uploads/
+backend/private_docs/
+frontend_react_backup/

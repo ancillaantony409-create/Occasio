@@ -165,7 +165,7 @@ def list_reservations():
         with conn.cursor() as cursor:
             if role == "customer":
                 cursor.execute(
-                    """SELECT r.reservation_id, r.reservation_date, r.status, r.suggested_date,
+                    """SELECT r.reservation_id, r.reservation_date, r.status,
                               r.owner_response, r.created_at, e.event_name, v.venue_name
                        FROM venue_bookings r
                        JOIN events e ON r.event_id = e.event_id
@@ -175,7 +175,7 @@ def list_reservations():
                 )
             elif role == "venue_owner":
                 cursor.execute(
-                    """SELECT r.reservation_id, r.reservation_date, r.status, r.suggested_date,
+                    """SELECT r.reservation_id, r.reservation_date, r.status,
                               r.owner_response, r.created_at, e.event_name, e.guest_count, v.venue_name
                        FROM venue_bookings r
                        JOIN events e ON r.event_id = e.event_id
@@ -191,7 +191,6 @@ def list_reservations():
 
     for r in reservations:
         r["reservation_date"] = str(r["reservation_date"])
-        r["suggested_date"] = str(r["suggested_date"]) if r["suggested_date"] else None
         r["created_at"] = str(r["created_at"])
     return jsonify(reservations), 200
 
@@ -205,12 +204,9 @@ def respond_to_reservation(reservation_id):
     data = request.get_json() or {}
     status = data.get("status") or ""
     response_text = (data.get("response") or "").strip()
-    suggested_date = data.get("suggested_date") or None
 
-    if status not in ["accepted", "rejected", "date_suggested"]:
-        return jsonify({"error": "Status must be accepted, rejected or date_suggested"}), 400
-    if status == "date_suggested" and not suggested_date:
-        return jsonify({"error": "A suggested date is required"}), 400
+    if status not in ["accepted", "rejected"]:
+        return jsonify({"error": "Status must be accepted or rejected"}), 400
 
     conn = get_connection()
     try:
@@ -238,73 +234,12 @@ def respond_to_reservation(reservation_id):
                 )
 
             cursor.execute(
-                """UPDATE venue_bookings SET status = %s, suggested_date = %s, owner_response = %s
-                   WHERE reservation_id = %s""",
-                (status, suggested_date if status == "date_suggested" else None,
-                 response_text, reservation_id)
+                "UPDATE venue_bookings SET status = %s, owner_response = %s WHERE reservation_id = %s",
+                (status, response_text, reservation_id)
             )
         conn.commit()
     finally:
         conn.close()
+
     notify_user(customer_id_for_reservation(reservation_id), f"Your venue reservation was {status}.")
     return jsonify({"message": f"Reservation {status}"}), 200
-    @reservation_bp.route("/api/reservations/<int:reservation_id>/customer-response", methods=["PUT"])
-@jwt_required()
-def customer_respond_to_suggestion(reservation_id):
-    if get_jwt().get("role") != "customer":
-        return jsonify({"error": "Only customers can respond to suggested dates"}), 403
-
-    customer_id = int(get_jwt_identity())
-    data = request.get_json() or {}
-    decision = data.get("decision") or ""
-    if decision not in ["accept", "reject"]:
-        return jsonify({"error": "Decision must be accept or reject"}), 400
-
-    conn = get_connection()
-    try:
-        with conn.cursor() as cursor:
-            # The reservation must belong to one of this customer's events
-            cursor.execute(
-                """SELECT r.reservation_id, r.venue_id, r.status, r.suggested_date
-                   FROM venue_bookings r
-                   JOIN events e ON r.event_id = e.event_id
-                   WHERE r.reservation_id = %s AND e.customer_id = %s""",
-                (reservation_id, customer_id)
-            )
-            booking = cursor.fetchone()
-            if not booking:
-                return jsonify({"error": "Reservation not found"}), 404
-            if booking["status"] != "date_suggested":
-                return jsonify({"error": "This reservation has no suggested date to respond to"}), 400
-
-            if decision == "reject":
-                cursor.execute(
-                    "UPDATE venue_bookings SET status = 'rejected' WHERE reservation_id = %s",
-                    (reservation_id,)
-                )
-                conn.commit()
-                return jsonify({"message": "Suggested date rejected"}), 200
-
-            # Accept: the suggested date must still be free
-            suggested = booking["suggested_date"]
-            if not is_date_free(cursor, booking["venue_id"], suggested):
-                return jsonify({"error": "The suggested date is no longer available"}), 409
-
-            # Block the date and confirm the reservation on that date
-            cursor.execute(
-                """INSERT INTO venue_availability (venue_id, available_date, is_available)
-                   VALUES (%s, %s, 0)
-                   ON DUPLICATE KEY UPDATE is_available = 0""",
-                (booking["venue_id"], suggested)
-            )
-            cursor.execute(
-                """UPDATE venue_bookings
-                   SET status = 'accepted', reservation_date = %s
-                   WHERE reservation_id = %s""",
-                (suggested, reservation_id)
-            )
-        conn.commit()
-    finally:
-        conn.close()
-
-    return jsonify({"message": "Suggested date accepted"}), 200
