@@ -131,6 +131,7 @@
             ${b.organization_response ? `<p class="small mb-1"><strong>Response:</strong> ${esc(b.organization_response)}</p>` : ""}
             <div class="actions">
               ${(b.status === "accepted" || b.status === "confirmed") ? `<a class="btn btn-occ-light btn-sm" href="reviews.html"><i class="fa-regular fa-star me-1"></i>Leave a review</a>` : ""}
+              ${["pending", "clarification_requested", "accepted", "quoted", "confirmed"].includes(b.status) ? `<button class="btn btn-outline-danger btn-sm" data-cancel-booking="${b.request_id}">Cancel booking</button>` : ""}
               ${b.status === "quoted" ? `<button class="btn btn-occ btn-sm" data-quote="${b.request_id}">View quote</button>` : ""}
             </div>
           </div>
@@ -149,9 +150,28 @@
           <td>${esc(r.event_name)}</td>
           <td>${formatDate(r.reservation_date)}</td>
           <td>${statusBadge(r.status)}</td>
-          <td class="small">${esc(r.owner_response || "")}</td>
+          <td class="small">${esc(r.owner_response || "")}${["pending", "date_suggested", "accepted"].includes(r.status) ? `<div class="mt-1"><button class="btn btn-outline-danger btn-sm" data-cancel-venue="${r.reservation_id}">Cancel</button></div>` : ""}</td>
         </tr>`).join("");
     }
+
+    async function cancelRecord(url, what) {
+      const reason = prompt(`Cancel this ${what}? You can add a reason (optional). Press Cancel to keep it.`, "");
+      if (reason === null) return;
+      try {
+        await api(url, { method: "PUT", body: { reason: reason.trim() } });
+        alert(`The ${what} has been cancelled.`);
+        location.reload();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    document.addEventListener("click", (e) => {
+      const svc = e.target.closest("[data-cancel-booking]");
+      const ven = e.target.closest("[data-cancel-venue]");
+      if (svc) cancelRecord(`/api/bookings/${svc.dataset.cancelBooking}/cancel`, "booking");
+      if (ven) cancelRecord(`/api/reservations/${ven.dataset.cancelVenue}/cancel`, "venue reservation");
+    });
 
     async function loadSuggestions() {
       try {

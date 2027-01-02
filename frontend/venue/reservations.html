@@ -134,7 +134,7 @@
             <div class="meta"><i class="fa-regular fa-calendar me-2"></i>${formatDate(r.reservation_date)}</div>
             <div class="meta"><i class="fa-solid fa-heart me-2"></i>${esc(r.event_name)} · ${Number(r.guest_count || 0)} guests</div>
             ${r.owner_response ? `<p class="small mt-2 mb-0"><strong>Your reply:</strong> ${esc(r.owner_response)}</p>` : ""}
-            <div class="actions flex-wrap">${actions}</div>
+            <div class="actions flex-wrap">${actions}${["pending", "date_suggested", "accepted"].includes(r.status) ? `<button class="btn btn-outline-danger btn-sm" data-cancel-venue="${r.reservation_id}">Cancel reservation</button>` : ""}</div>
           </div>
         </div>`;
     }
@@ -216,6 +216,23 @@
       if (reply) openReply(Number(reply.dataset.reply), reply.dataset.status);
       if (suggest) openSuggest(Number(suggest.dataset.suggest));
     });
+    async function cancelRecord(url, what) {
+      const reason = prompt(`Cancel this ${what}? You can add a reason (optional). Press Cancel to keep it.`, "");
+      if (reason === null) return;
+      try {
+        await api(url, { method: "PUT", body: { reason: reason.trim() } });
+        alert(`The ${what} has been cancelled.`);
+        location.reload();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cancel-venue]");
+      if (btn) cancelRecord(`/api/reservations/${btn.dataset.cancelVenue}/cancel`, "venue reservation");
+    });
+
     const user = requireVenueOwner();
     if (user) {
       renderVenueLayout("reservations.html", user);

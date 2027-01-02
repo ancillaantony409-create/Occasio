@@ -125,6 +125,23 @@
   <script src="../customer/app.js"></script>
   <script src="org.js"></script>
   <script>
+    async function cancelRecord(url, what) {
+      const reason = prompt(`Cancel this ${what}? You can add a reason (optional). Press Cancel to keep it.`, "");
+      if (reason === null) return;
+      try {
+        await api(url, { method: "PUT", body: { reason: reason.trim() } });
+        alert(`The ${what} has been cancelled.`);
+        location.reload();
+      } catch (err) {
+        showPageError(err.message);
+      }
+    }
+
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cancel-booking]");
+      if (btn) cancelRecord(`/api/bookings/${btn.dataset.cancelBooking}/cancel`, "booking");
+    });
+
     const user = requireOrganization();
     let requests = [];
     const replyModal = new bootstrap.Modal(document.getElementById("reply-modal"));
@@ -194,7 +211,7 @@
             <div class="meta"><i class="fa-regular fa-calendar me-2"></i>${r.event_date ? formatDate(r.event_date) : "Date not set"} · ${Number(r.guest_count || 0)} guests</div>
             ${r.customer_message ? `<p class="small mt-2 mb-1"><strong>Customer:</strong> ${esc(r.customer_message)}</p>` : ""}
             ${r.organization_response ? `<p class="small mb-1"><strong>Your reply:</strong> ${esc(r.organization_response)}</p>` : ""}
-            <div class="actions flex-wrap">${actions}</div>
+            <div class="actions flex-wrap">${actions}${["pending", "clarification_requested", "accepted", "quoted", "confirmed"].includes(r.status) ? `<button class="btn btn-outline-danger btn-sm" data-cancel-booking="${r.request_id}">Cancel booking</button>` : ""}</div>
           </div>
         </div>`;
     }

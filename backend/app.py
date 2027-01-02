@@ -526,5 +526,7 @@ from routes.password_reset import pr_bp
 from routes.profile import profile_bp
 app.register_blueprint(pr_bp)
 app.register_blueprint(profile_bp)
+from routes.cancellations import cancel_bp
+app.register_blueprint(cancel_bp)
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

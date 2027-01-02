@@ -1,0 +1,70 @@
+:root { --burgundy:#5A333D; --burgundy-dark:#46272F; --ivory:#FAF6F2; --beige:#EDE4DC; --mauve:#C9A8AC; --text:#34272A; }
+body { font-family:"Segoe UI",system-ui,sans-serif; color:var(--text); background:var(--ivory); }
+h1,h2,h3,h4 { font-family:Georgia,serif; }
+
+/* Navigation */
+.site-nav { background:#fff; border-bottom:1px solid var(--beige); }
+.site-nav .navbar-brand { display:flex; align-items:center; gap:10px; color:var(--burgundy); font-family:Georgia,serif; font-weight:700; font-size:1.3rem; }
+.site-nav .navbar-brand img { height:42px; width:auto; }
+.site-nav .nav-link { color:var(--text); font-weight:500; padding:8px 14px; }
+.site-nav .nav-link:hover, .site-nav .nav-link.active { color:var(--burgundy); }
+.site-nav .navbar-toggler { border-color:var(--mauve); }
+
+/* Buttons */
+.btn-occ { background:var(--burgundy); color:#fff; border:none; border-radius:10px; padding:10px 22px; font-weight:500; }
+.btn-occ:hover { background:var(--burgundy-dark); color:#fff; }
+.btn-occ-outline { border:1.5px solid var(--burgundy); color:var(--burgundy); background:#fff; border-radius:10px; padding:10px 22px; font-weight:500; }
+.btn-occ-outline:hover { background:var(--beige); color:var(--burgundy); }
+
+/* Hero */
+.hero { background:linear-gradient(135deg,#fff 0%,var(--beige) 100%); padding:70px 0 50px; }
+.hero h1 { font-size:3rem; line-height:1.15; color:#2a1a20; }
+.hero p.lead { color:#6d5c60; font-size:1.1rem; }
+.search-bar { background:#fff; border:1px solid var(--mauve); border-radius:14px; padding:8px; display:flex; flex-wrap:wrap; gap:8px; box-shadow:0 10px 30px rgba(90,51,61,.08); }
+.search-bar .field { flex:1; min-width:150px; padding:8px 14px; border-right:1px solid var(--beige); }
+.search-bar .field:last-of-type { border-right:none; }
+.search-bar input, .search-bar select { border:none; outline:none; width:100%; background:transparent; color:var(--text); }
+.search-bar .btn-occ { border-radius:10px; }
+
+/* Photos (add your own files to frontend/assets) */
+.photo { border-radius:16px; overflow:hidden; min-height:170px; background:linear-gradient(135deg,var(--mauve),var(--burgundy)); position:relative; }
+.photo img { width:100%; height:100%; object-fit:cover; display:block; position:absolute; inset:0; }
+
+/* Sections */
+.section { padding:70px 0; }
+.section.alt { background:#fff; }
+.section-title { text-align:center; color:var(--burgundy); font-size:2rem; margin-bottom:8px; }
+.section-sub { text-align:center; color:#6d5c60; margin-bottom:40px; }
+.card-occ { background:#fff; border:1px solid var(--beige); border-radius:16px; padding:26px; height:100%; box-shadow:0 6px 20px rgba(90,51,61,.05); }
+.icon-circle { width:52px; height:52px; border-radius:50%; background:var(--beige); color:var(--burgundy); display:flex; align-items:center; justify-content:center; font-size:1.3rem; margin-bottom:14px; }
+.step-num { width:42px; height:42px; border-radius:50%; background:var(--burgundy); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:600; margin-bottom:12px; }
+.cta { background:var(--burgundy); color:#fff; border-radius:22px; padding:50px 30px; text-align:center; }
+.cta h2 { color:#fff; }
+.cta .btn-occ { background:#fff; color:var(--burgundy); }
+.cta .btn-occ:hover { background:var(--beige); color:var(--burgundy); }
+.page-hero { background:linear-gradient(135deg,#fff,var(--beige)); padding:60px 0 40px; text-align:center; }
+.page-hero h1 { color:var(--burgundy); font-size:2.6rem; }
+.page-hero p { color:#6d5c60; max-width:680px; margin:0 auto; }
+.prose p { color:#4d3e43; line-height:1.75; }
+.price-big { font-family:Georgia,serif; font-size:2.2rem; color:var(--burgundy); }
+.form-control:focus { border-color:var(--burgundy); box-shadow:0 0 0 .2rem rgba(201,168,172,.35); }
+
+/* Footer */
+.site-footer { background:#2a1a20; color:#E8DDE0; padding:50px 0 24px; }
+.site-footer a { color:#E8DDE0; text-decoration:none; }
+.site-footer a:hover { color:var(--mauve); }
+.site-footer h4 { color:#fff; font-size:1rem; margin-bottom:14px; }
+.site-footer .foot-brand { font-family:Georgia,serif; font-size:1.3rem; color:#fff; }
+.footer-bottom { border-top:1px solid rgba(255,255,255,.12); margin-top:30px; padding-top:18px; font-size:.85rem; color:#bfb0b5; }
+
+@media (max-width: 991.98px) {
+  .hero h1 { font-size:2.2rem; }
+  .search-bar .field { border-right:none; border-bottom:1px solid var(--beige); }
+}
+@media (max-width: 575.98px) {
+  .hero { padding:40px 0; }
+  .hero h1 { font-size:1.8rem; }
+  .page-hero h1 { font-size:2rem; }
+  .section { padding:50px 0; }
+  .cta { padding:36px 20px; }
+}
